@@ -1,0 +1,4468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fabric Data Agent</title>
+  <script src="/static/js/msal-browser.min.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --ink: #1d2b3f;
+      --muted: #8a97aa;
+      --line: #dce3ee;
+      --agent: #7c3cc9;
+      --agent-soft: #a994cc;
+      --user-bg: #e8f8f2;
+      --send: #009F84;
+      --green: #0f9a61;
+      --green-strong: #007d69;
+      --green-soft: #e8f8f2;
+      --shadow: 0 2px 8px rgba(30, 42, 62, .12);
+      --shadow-strong: 0 24px 70px rgba(30, 42, 62, .24);
+      --input-clearance: 146px;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #fff;
+      color: var(--ink);
+      letter-spacing: 0;
+      overflow: hidden;
+    }
+    #landing-page {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      min-height: 100vh;
+      min-height: 100dvh;
+      color: var(--ink);
+      overflow: hidden;
+      background:
+        linear-gradient(90deg, rgba(17, 24, 39, .82) 0%, rgba(28, 24, 47, .58) 44%, rgba(20, 24, 36, .34) 100%),
+        url("/static/images/Fabric_body.webp") center / cover no-repeat;
+      transition: opacity .28s ease, visibility .28s ease;
+    }
+    body.chat-active #landing-page {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .landing-nav {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 12px 0 42px 18px;
+      position: relative;
+      z-index: 1;
+    }
+    .brand-lockup {
+      display: block;
+    }
+    .brand-lockup img {
+      width: 132px;
+      max-width: 38vw;
+      height: auto;
+      display: block;
+      filter: drop-shadow(0 10px 22px rgba(0,0,0,.2));
+    }
+    .landing-content {
+      display: grid;
+      place-items: center;
+      min-height: 0;
+      padding: 0 24px 96px;
+      position: relative;
+      z-index: 1;
+    }
+    .signin-card {
+      width: min(430px, calc(100vw - 48px));
+      min-height: 490px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 38px 48px 31px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,.36);
+      background: linear-gradient(145deg, rgba(255,255,255,.48), rgba(255,255,255,.18));
+      box-shadow: 0 26px 72px rgba(12, 18, 32, .28);
+      backdrop-filter: blur(24px) saturate(1.28);
+      -webkit-backdrop-filter: blur(24px) saturate(1.28);
+      text-align: center;
+    }
+    .card-logo {
+      width: 96px;
+      height: 96px;
+      object-fit: contain;
+      margin-bottom: 6px;
+      filter:
+        drop-shadow(0 12px 24px rgba(15, 23, 42, .22))
+        drop-shadow(0 0 22px rgba(0, 255, 202, .5))
+        drop-shadow(0 0 42px rgba(0, 159, 132, .34));
+      animation: logoGlow 3.6s ease-in-out infinite;
+    }
+    @keyframes logoGlow {
+      0%, 100% {
+        filter:
+          drop-shadow(0 12px 24px rgba(15, 23, 42, .22))
+          drop-shadow(0 0 18px rgba(0, 255, 202, .42))
+          drop-shadow(0 0 34px rgba(0, 159, 132, .28));
+        transform: scale(1);
+      }
+      50% {
+        filter:
+          drop-shadow(0 14px 28px rgba(15, 23, 42, .24))
+          drop-shadow(0 0 36px rgba(0, 255, 202, .9))
+          drop-shadow(0 0 76px rgba(0, 159, 132, .72));
+        transform: scale(1.025);
+      }
+    }
+    .signin-card h1 {
+      margin: 0;
+      color: #fff;
+      font-family: "Segoe UI Variable Display", "Aptos Display", "Segoe UI", Arial, sans-serif;
+      font-size: 30px;
+      line-height: 1.12;
+      font-weight: 750;
+      letter-spacing: .01em;
+      white-space: nowrap;
+      text-shadow: 0 3px 18px rgba(15, 23, 42, .36);
+    }
+    .card-lead {
+      margin: 10px 0 0;
+      max-width: 360px;
+      color: #78f0bc;
+      font-family: "Segoe UI Variable Text", "Aptos", "Segoe UI", Arial, sans-serif;
+      font-size: 18px;
+      line-height: 1.42;
+      font-weight: 750;
+      text-shadow: 0 0 22px rgba(0, 159, 132, .38);
+    }
+    .card-visual {
+      width: min(260px, 100%);
+      min-height: 128px;
+      display: grid;
+      place-items: center;
+      margin: 12px 0 10px;
+      position: relative;
+      isolation: isolate;
+    }
+    .card-visual img {
+      width: 268px;
+      height: 180px;
+      object-fit: contain;
+      filter:
+        drop-shadow(0 0 22px rgba(86, 210, 145, .48))
+        drop-shadow(0 16px 28px rgba(0, 0, 0, .12));
+      animation: themeOrbSpin 8s linear infinite, themeOrbGlow 3.4s ease-in-out infinite;
+      transform-origin: 50% 50%;
+      position: relative;
+      z-index: 1;
+    }
+    .card-visual::before,
+    .card-visual::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #d6fff0;
+      opacity: 0;
+      pointer-events: none;
+      box-shadow:
+        0 0 10px rgba(214, 255, 240, .95),
+        0 0 22px rgba(86, 210, 145, .8);
+      z-index: 2;
+    }
+    .card-visual::before {
+      animation: sparkleOutOne 2.8s ease-out infinite;
+    }
+    .card-visual::after {
+      animation: sparkleOutTwo 2.8s ease-out infinite .95s;
+    }
+    @keyframes themeOrbSpin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes themeOrbGlow {
+      0%, 100% {
+        filter:
+          drop-shadow(0 0 14px rgba(86, 210, 145, .36))
+          drop-shadow(0 12px 24px rgba(0, 0, 0, .1));
+      }
+      50% {
+        filter:
+          drop-shadow(0 0 34px rgba(86, 210, 145, .9))
+          drop-shadow(0 0 58px rgba(0, 145, 119, .58))
+          drop-shadow(0 16px 30px rgba(0, 0, 0, .12));
+      }
+    }
+    @keyframes sparkleOutOne {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.35); }
+      18% { opacity: 1; }
+      78%, 100% { opacity: 0; transform: translate(138px, -62px) scale(1.45); }
+    }
+    @keyframes sparkleOutTwo {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.35); }
+      18% { opacity: .95; }
+      78%, 100% { opacity: 0; transform: translate(-132px, 58px) scale(1.35); }
+    }
+    #landing-signin-btn {
+      width: 100%;
+      min-height: 58px;
+      margin-top: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 24px;
+      border: 0;
+      border-radius: 8px;
+      background: #009F84;
+      color: #fff;
+      font-family: "Segoe UI Variable Text", "Aptos", "Segoe UI", Arial, sans-serif;
+      font-size: 13.5px;
+      font-weight: 750;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 18px 36px rgba(0, 159, 132, .24);
+      transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
+    }
+    #landing-signin-btn:hover {
+      transform: translateY(-2px);
+      background: #008d76;
+      box-shadow: 0 22px 44px rgba(0, 159, 132, .32);
+    }
+    #app {
+      height: 100vh;
+      height: 100dvh;
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) auto;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(8px);
+      transition: opacity .28s ease, visibility .28s ease, transform .28s ease;
+    }
+    body.chat-active #app {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+    .chat-title {
+      position: fixed;
+      top: 27px;
+      left: 340px;
+      right: auto;
+      z-index: 6;
+      display: block;
+      pointer-events: none;
+    }
+    .chat-title span {
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: #173431;
+      font-size: 22px;
+      line-height: 1.2;
+      font-weight: 500;
+      box-shadow: none;
+      text-shadow: 0 8px 24px rgba(30, 42, 62, .1);
+    }
+    #chat-area {
+      position: fixed;
+      top: 58px;
+      left: 300px;
+      right: 0;
+      bottom: var(--input-clearance);
+      height: auto;
+      overflow-y: auto;
+      padding: 10px 32px 28px 40px;
+      scroll-padding-top: 12px;
+      scroll-behavior: smooth;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    #chat-area::-webkit-scrollbar {
+      width: 0;
+      height: 0;
+      display: none;
+    }
+    .chat-stream {
+      width: min(1120px, 100%);
+      min-height: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 31px;
+    }
+    .msg-wrap {
+      display: grid;
+      align-items: start;
+      gap: 20px;
+      width: 100%;
+    }
+    .msg-wrap.agent {
+      grid-template-columns: 54px minmax(0, 880px);
+      justify-content: start;
+      padding-left: 74px;
+    }
+    .msg-wrap.user {
+      grid-template-columns: minmax(0, auto) 42px;
+      justify-content: end;
+      padding-right: 12px;
+    }
+    .agent-mark {
+      width: 54px;
+      height: 54px;
+      margin-top: 0;
+      border-radius: 50%;
+      position: relative;
+      isolation: isolate;
+      background: url("/static/images/cjlogo2.png") center / contain no-repeat;
+      filter:
+        drop-shadow(0 0 10px rgba(0, 255, 202, .28))
+        drop-shadow(0 8px 14px rgba(0, 0, 0, .1));
+    }
+    .agent-mark::before {
+      content: none;
+    }
+    .agent-mark::after {
+      content: none;
+    }
+    @keyframes agentMarkSpin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes agentMarkGlow {
+      0%, 100% {
+        filter:
+          drop-shadow(0 0 7px rgba(86, 210, 145, .38))
+          drop-shadow(0 8px 14px rgba(0, 0, 0, .1));
+      }
+      50% {
+        filter:
+          drop-shadow(0 0 16px rgba(86, 210, 145, .88))
+          drop-shadow(0 0 28px rgba(0, 145, 119, .48));
+      }
+    }
+    @keyframes agentSparkleOut {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.35); }
+      18% { opacity: 1; }
+      78%, 100% { opacity: 0; transform: translate(42px, -25px) scale(1.35); }
+    }
+    .welcome-panel {
+      min-height: calc(100vh - var(--input-clearance) - 56px);
+      min-height: calc(100dvh - var(--input-clearance) - 56px);
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding: 26px;
+    }
+    .welcome-card {
+      width: min(560px, 100%);
+      display: grid;
+      justify-items: center;
+      gap: 14px;
+      color: #12312e;
+    }
+    .welcome-card img {
+      width: 116px;
+      height: 116px;
+      object-fit: contain;
+      filter:
+        drop-shadow(0 0 18px rgba(0, 255, 202, .34))
+        drop-shadow(0 12px 24px rgba(15, 23, 42, .12));
+    }
+    .welcome-card h2 {
+      margin: 0;
+      font-size: 30px;
+      line-height: 1.18;
+      font-weight: 760;
+      color: #102a27;
+    }
+    .welcome-card p {
+      margin: 0;
+      max-width: 520px;
+      color: #536b78;
+      font-size: 16px;
+      line-height: 1.55;
+      font-weight: 500;
+    }
+    .user-avatar {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      margin-top: 4px;
+      overflow: hidden;
+      background: linear-gradient(145deg, #56D291, #009177);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: .03em;
+      border: 3px solid #fff;
+      box-shadow: var(--shadow);
+    }
+    .user-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border: 0;
+      margin: 0;
+      border-radius: 50%;
+    }
+    .bubble {
+      max-width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      box-shadow: var(--shadow);
+      color: var(--ink);
+      font-size: 16px;
+      line-height: 2;
+      overflow-wrap: anywhere;
+    }
+    .bubble.user {
+      min-width: 194px;
+      max-width: min(880px, calc(100vw - 400px));
+      padding: 18px 21px;
+      border-color: rgba(0, 145, 119, .22);
+      background: linear-gradient(145deg, rgba(232, 248, 242, .96), rgba(213, 244, 232, .88));
+    }
+    .bubble.user p {
+      margin: 0 0 12px;
+    }
+    .bubble.user p:last-child {
+      margin-bottom: 0;
+    }
+    .bubble.user ul,
+    .bubble.user ol {
+      margin: 8px 0 12px;
+      padding-left: 22px;
+    }
+    .bubble.user li {
+      margin: 5px 0;
+    }
+    .bubble.user code {
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: rgba(255,255,255,.72);
+      font-family: Consolas, Monaco, monospace;
+      font-size: 13px;
+    }
+    .bubble.agent {
+      padding: 18px 21px;
+      background: #fff;
+    }
+    .bubble.agent.quota-alert {
+      border-color: rgba(220, 38, 38, .22);
+      background: linear-gradient(180deg, #fff7f7 0%, #fff1f1 100%);
+      color: #7f1d1d;
+      box-shadow: 0 10px 24px rgba(220, 38, 38, .08);
+    }
+    .alert-inline {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .alert-inline-icon {
+      width: 28px;
+      height: 28px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      border-radius: 999px;
+      background: #dc2626;
+      color: #fff;
+      box-shadow: 0 8px 18px rgba(220, 38, 38, .18);
+    }
+    .alert-inline-icon svg {
+      width: 16px;
+      height: 16px;
+    }
+    .alert-inline-copy {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .alert-inline-copy p {
+      margin: 0;
+      color: #7f1d1d;
+      font-weight: 700;
+      line-height: 1.65;
+    }
+    .message-time {
+      align-self: start;
+      margin-top: -12px;
+      color: #7d8a9c;
+      font-size: 11.5px;
+      font-weight: 650;
+      line-height: 1.2;
+    }
+    .msg-wrap.agent .message-time {
+      grid-column: 2;
+    }
+    .msg-wrap.user .message-time {
+      grid-column: 1;
+      justify-self: end;
+      text-align: right;
+    }
+    .bubble.thinking {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 142px;
+      width: fit-content;
+      max-width: 100%;
+      padding: 17px 20px;
+      font-weight: 700;
+      color: #3a465a;
+      line-height: 1.35;
+    }
+    .bubble.thinking.stopping {
+      border-color: rgba(220, 38, 38, .26);
+      background: #fff7f7;
+      color: #991b1b;
+    }
+    .thinking-text {
+      min-width: 0;
+    }
+    .dots {
+      display: inline-flex;
+      gap: 7px;
+      align-items: center;
+    }
+    .dots span {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #009F84;
+      box-shadow: 0 0 10px rgba(86, 210, 145, .62);
+      animation: pulse .95s infinite ease-in-out;
+    }
+    .bubble.thinking.stopping .dots span {
+      background: #dc2626;
+      box-shadow: 0 0 10px rgba(239, 68, 68, .45);
+    }
+    .dots span:nth-child(2) { animation-delay: .15s; }
+    .dots span:nth-child(3) { animation-delay: .3s; }
+    @keyframes pulse {
+      0%, 80%, 100% { transform: translateY(0); opacity: .45; box-shadow: 0 0 7px rgba(86, 210, 145, .38); }
+      40% { transform: translateY(-3px); opacity: 1; box-shadow: 0 0 14px rgba(86, 210, 145, .85); }
+    }
+    .bubble.agent p {
+      margin: 0 0 18px;
+    }
+    .bubble.agent p:last-child {
+      margin-bottom: 0;
+    }
+    .bubble.agent h3 {
+      margin: 18px 0 8px;
+      font-size: 17px;
+      line-height: 1.35;
+      font-weight: 800;
+      color: #202b3f;
+    }
+    .bubble.agent h3:first-child {
+      margin-top: 0;
+    }
+    .bubble.agent ul,
+    .bubble.agent ol {
+      margin: 8px 0 18px;
+      padding-left: 24px;
+    }
+    .bubble.agent li {
+      margin: 7px 0;
+      padding-left: 3px;
+    }
+    .bubble.agent strong {
+      font-weight: 800;
+      color: #182238;
+    }
+    .table-scroll {
+      max-width: 100%;
+      overflow-x: auto;
+      margin: 14px 0 8px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #fff;
+    }
+    .data-table {
+      width: 100%;
+      min-width: 560px;
+      border-collapse: collapse;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .data-table th,
+    .data-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #e8edf4;
+      text-align: left;
+      vertical-align: top;
+      white-space: nowrap;
+    }
+    .data-table th {
+      background: #f4f7fb;
+      font-weight: 700;
+    }
+    .data-table tr:last-child td {
+      border-bottom: 0;
+    }
+    .bubble.agent code {
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: #f0f3f8;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 13px;
+    }
+    .bubble img {
+      display: block;
+      max-width: 100%;
+      margin-top: 14px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+    }
+    .chart-card {
+      position: relative;
+      margin-top: 12px;
+      border: 0;
+      border-radius: 8px;
+      background: #fff;
+      overflow: hidden;
+      box-shadow: none;
+    }
+    .chart-toolbar {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--line);
+      background: #fbfcff;
+    }
+    .chart-toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-left: 7px;
+      margin-left: 1px;
+      border-left: 1px solid #e0e7f1;
+    }
+    .chart-toolbar-group:first-child {
+      padding-left: 0;
+      margin-left: 0;
+      border-left: 0;
+    }
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #d7dfeb;
+      border-radius: 7px;
+      background: #fff;
+      color: var(--green-strong);
+      cursor: pointer;
+      transition: background .15s ease, transform .15s ease, border-color .15s ease;
+    }
+    .icon-btn:disabled {
+      cursor: not-allowed;
+      opacity: .45;
+      transform: none;
+    }
+    .icon-btn:hover {
+      background: var(--green-soft);
+      border-color: rgba(0, 159, 132, .32);
+      transform: translateY(-1px);
+    }
+    .icon-btn:disabled:hover {
+      background: #fff;
+      border-color: #d7dfeb;
+    }
+    .icon-btn svg {
+      width: 17px;
+      height: 17px;
+    }
+    .icon-btn.busy svg {
+      display: none;
+    }
+    .icon-btn.busy::after {
+      content: "";
+      width: 15px;
+      height: 15px;
+      border: 2px solid #d7dfeb;
+      border-top-color: var(--green-strong);
+      border-radius: 999px;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .download-menu-wrap {
+      position: relative;
+    }
+    .download-menu {
+      position: absolute;
+      top: calc(100% + 7px);
+      right: 0;
+      min-width: 168px;
+      display: none;
+      padding: 5px;
+      border: 1px solid #d7dfeb;
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: 0 16px 34px rgba(26, 38, 59, .16);
+      z-index: 10;
+    }
+    .download-menu.open {
+      display: block;
+    }
+    .download-menu button {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 9px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: #12312e;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+    }
+    .download-menu button:hover {
+      background: var(--green-soft);
+      color: var(--green-strong);
+    }
+    .download-menu svg {
+      width: 16px;
+      height: 16px;
+      flex: 0 0 auto;
+    }
+    .plotly-chart {
+      width: 100%;
+      height: 430px;
+    }
+    .plotly-chart .modebar,
+    #chart-modal-plot .modebar {
+      display: none !important;
+    }
+    .chart-expand svg {
+      width: 19px;
+      height: 19px;
+    }
+    .download-link,
+    .download-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      padding: 9px 13px;
+      border: 0;
+      border-radius: 7px;
+      background: var(--agent);
+      color: #fff;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 800;
+      line-height: 1.3;
+      cursor: pointer;
+      box-shadow: 0 8px 18px rgba(96, 72, 156, .2);
+    }
+    .download-link:hover,
+    .download-button:hover {
+      background: #6f31b7;
+    }
+    .response-actions {
+      grid-column: 2;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: -8px;
+      min-height: 32px;
+    }
+    .response-action {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: #617087;
+      cursor: pointer;
+      transform-origin: center;
+      transition: background .15s ease, color .15s ease, box-shadow .15s ease, transform .15s ease;
+    }
+    .response-action:hover {
+      background: var(--green-soft);
+      color: var(--green-strong);
+      transform: translateY(-1px);
+    }
+    .response-action.active {
+      background: var(--green-soft);
+      color: var(--green-strong);
+      box-shadow: 0 0 0 1px rgba(0, 159, 132, .26), 0 8px 20px rgba(0, 159, 132, .16);
+      animation: actionSelect .34s ease-out;
+    }
+    .response-action.active.negative {
+      background: #fff0f0;
+      color: #a83a3a;
+      box-shadow: 0 0 0 1px rgba(220, 38, 38, .22), 0 8px 20px rgba(220, 38, 38, .12);
+    }
+    @keyframes actionSelect {
+      0% { transform: scale(.9); }
+      56% { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+    .response-action svg {
+      width: 18px;
+      height: 18px;
+    }
+    .trace-panel {
+      padding: 15px 18px;
+      background: #fbfcff;
+    }
+    .trace-title {
+      margin-bottom: 10px;
+      color: #6e4d9e;
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.3;
+    }
+    .trace-list {
+      display: grid;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .trace-list li {
+      display: grid;
+      grid-template-columns: 16px minmax(0, 1fr);
+      gap: 8px;
+      color: #516176;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .trace-list li::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      margin-top: 6px;
+      border-radius: 50%;
+      background: var(--agent-soft);
+    }
+    .typing-caret {
+      display: inline-block;
+      width: 7px;
+      height: 1em;
+      margin-left: 2px;
+      vertical-align: -2px;
+      background: var(--agent);
+      animation: blink .9s steps(2, start) infinite;
+    }
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+    .asset-stage {
+      position: relative;
+      overflow: hidden;
+      margin-top: 10px;
+      border: 0;
+      border-radius: 8px;
+      background: #fff;
+    }
+    .asset-stage.loading {
+      min-height: 250px;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle at 50% 48%, rgba(86, 210, 145, .18), transparent 38%),
+        rgba(255,255,255,.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .asset-stage.loading::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 210px;
+      height: 150px;
+      background: url("/static/images/ai_theme-green-transparent.png") center / contain no-repeat;
+      transform: translate(-50%, -50%);
+      filter:
+        drop-shadow(0 0 30px rgba(86, 210, 145, .78))
+        drop-shadow(0 0 62px rgba(0, 145, 119, .48));
+      animation: assetOrbSpin 8s linear infinite, assetOrbGlow 3.2s ease-in-out infinite;
+    }
+    .asset-stage.loading::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #d6fff0;
+      opacity: 0;
+      box-shadow:
+        0 0 10px rgba(214, 255, 240, .95),
+        0 0 22px rgba(86, 210, 145, .85);
+      animation: assetSparkleOut 2.6s ease-out infinite;
+    }
+    .asset-stage.reveal > * {
+      animation: unblur .5s ease forwards;
+    }
+    .asset-stage.reveal {
+      overflow: visible;
+      background: transparent;
+    }
+    @keyframes shimmer {
+      to { transform: translateX(100%); }
+    }
+    @keyframes assetOrbSpin {
+      from { transform: translate(-50%, -50%) rotate(0deg); }
+      to { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+    @keyframes assetOrbGlow {
+      0%, 100% {
+        filter:
+          drop-shadow(0 0 22px rgba(86, 210, 145, .48))
+          drop-shadow(0 0 42px rgba(0, 145, 119, .28));
+      }
+      50% {
+        filter:
+          drop-shadow(0 0 42px rgba(86, 210, 145, .95))
+          drop-shadow(0 0 86px rgba(0, 145, 119, .72));
+      }
+    }
+    @keyframes assetSparkleOut {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.35); }
+      18% { opacity: 1; }
+      78%, 100% { opacity: 0; transform: translate(112px, -54px) scale(1.45); }
+    }
+    @keyframes unblur {
+      from { filter: blur(10px); opacity: .35; transform: scale(.995); }
+      to { filter: blur(0); opacity: 1; transform: scale(1); }
+    }
+    #more-chat-btn {
+      position: fixed;
+      left: calc(300px + ((100vw - 300px) / 2));
+      bottom: 106px;
+      z-index: 8;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      min-height: 40px;
+      padding: 9px 18px;
+      border: 1px solid rgba(0, 145, 119, .26);
+      border-radius: 8px;
+      background: linear-gradient(145deg, rgba(232, 248, 242, .98), rgba(213, 244, 232, .94));
+      color: #007d69;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 15px 32px rgba(0, 145, 119, .14);
+      transform: translateX(-50%);
+      cursor: pointer;
+    }
+    #more-chat-btn.visible {
+      display: inline-flex;
+    }
+    body.sidebar-collapsed #more-chat-btn {
+      left: calc(78px + ((100vw - 78px) / 2));
+    }
+    #more-chat-btn svg {
+      width: 16px;
+      height: 16px;
+    }
+    .chat-sidebar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      z-index: 10;
+      width: 300px;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      padding: 0 10px 12px;
+      border-right: 1px solid rgba(255,255,255,.22);
+      background: linear-gradient(180deg, rgba(132, 155, 154, .58), rgba(42, 78, 82, .76));
+      box-shadow: none;
+      backdrop-filter: blur(24px) saturate(1.28);
+      -webkit-backdrop-filter: blur(24px) saturate(1.28);
+      transition: width .22s ease, padding .22s ease;
+    }
+    .sidebar-head {
+      min-height: 68px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 2px 8px;
+    }
+    .sidebar-logo-btn {
+      width: 50px;
+      height: 56px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      cursor: pointer;
+    }
+    .sidebar-logo {
+      width: 50px;
+      height: auto;
+      display: block;
+      margin: 0;
+      filter:
+        drop-shadow(0 8px 16px rgba(15, 23, 42, .18))
+        drop-shadow(0 0 16px rgba(0, 255, 202, .34));
+    }
+    .sidebar-brand {
+      min-width: 0;
+      flex: 1 1 auto;
+      color: #173431;
+      font-size: 20px;
+      line-height: 1.18;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: visible;
+      text-overflow: clip;
+      text-shadow: 0 8px 24px rgba(30, 42, 62, .1);
+    }
+    #sidebar-toggle-btn {
+      width: 24px;
+      height: 32px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: #fff;
+      cursor: pointer;
+    }
+    #sidebar-toggle-btn:hover {
+      background: rgba(255,255,255,.14);
+    }
+    #sidebar-toggle-btn svg {
+      width: 18px;
+      height: 18px;
+    }
+    .sidebar-divider {
+      width: calc(100% + 20px);
+      height: 1px;
+      margin: 0 0 16px -10px;
+      background: rgba(255,255,255,.28);
+    }
+    #new-chat-btn {
+      width: 100%;
+      min-height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #fff;
+      font-size: 14px;
+      line-height: 1.2;
+      font-weight: 800;
+      text-align: left;
+      cursor: pointer;
+      box-shadow: none;
+      transition: background .16s ease, box-shadow .16s ease;
+    }
+    #new-chat-btn svg {
+      width: 24px;
+      height: 24px;
+      color: #fff;
+      filter: drop-shadow(0 5px 10px rgba(0, 40, 34, .18));
+    }
+    #new-chat-btn:hover {
+      background: rgba(255,255,255,.10);
+      box-shadow: none;
+    }
+    .thread-panel {
+      min-height: 0;
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 14px;
+      overflow: hidden;
+    }
+    .thread-search {
+      position: relative;
+      margin: 0 0 6px;
+    }
+    .thread-search svg {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      width: 17px;
+      height: 17px;
+      color: rgba(255,255,255,.78);
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+    #thread-search-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 10px 0 34px;
+      border: 0;
+      border-radius: 8px;
+      outline: none;
+      background: rgba(255,255,255,.10);
+      color: #fff;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    #thread-search-input::placeholder {
+      color: rgba(255,255,255,.72);
+    }
+    .thread-heading {
+      padding: 0 4px;
+      color: rgba(255,255,255,.76);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .02em;
+    }
+    #thread-list {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      overflow-y: auto;
+      padding-right: 2px;
+      scrollbar-width: thin;
+    }
+    .thread-row {
+      position: relative;
+    }
+    .thread-row.editing .thread-item {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .thread-row.editing .thread-edit {
+      display: none;
+    }
+    .thread-item {
+      width: 100%;
+      display: grid;
+      gap: 3px;
+      padding: 9px 38px 9px 10px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #fff;
+      text-align: left;
+      cursor: pointer;
+    }
+    .thread-item:hover,
+    .thread-item.active {
+      background: rgba(255,255,255,.10);
+    }
+    .thread-edit {
+      position: absolute;
+      right: 5px;
+      top: 50%;
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 8px;
+      background: rgba(255,255,255,.10);
+      color: #fff;
+      opacity: 0;
+      transform: translateY(-50%);
+      cursor: pointer;
+      transition: opacity .14s ease, background .14s ease;
+    }
+    .thread-row:hover .thread-edit,
+    .thread-edit:focus-visible {
+      opacity: 1;
+    }
+    .thread-edit:hover {
+      background: rgba(255,255,255,.18);
+    }
+    .thread-edit svg {
+      width: 15px;
+      height: 15px;
+    }
+    .thread-rename-input {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      z-index: 2;
+      width: 100%;
+      min-height: 38px;
+      padding: 9px 10px;
+      border: 0;
+      border-radius: 8px;
+      outline: none;
+      background: rgba(255,255,255,.10);
+      color: #fff;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 750;
+      line-height: 1.25;
+      caret-color: #fff;
+      box-shadow: none;
+    }
+    .thread-title-text {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 14px;
+      font-weight: 750;
+      line-height: 1.25;
+    }
+    .thread-meta {
+      color: rgba(255,255,255,.66);
+      font-size: 11.5px;
+      font-weight: 650;
+      line-height: 1.2;
+    }
+    .thread-empty {
+      padding: 9px 10px;
+      color: rgba(255,255,255,.68);
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    #signout-btn {
+      margin-top: auto;
+      min-height: 52px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #fff;
+      font: inherit;
+      font-size: 13px;
+      line-height: 1.1;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    #signout-btn:hover {
+      background: rgba(255,255,255,.16);
+    }
+    #signout-btn svg {
+      width: 18px;
+      height: 18px;
+      flex: 0 0 auto;
+    }
+    body.sidebar-collapsed .chat-sidebar {
+      width: 78px;
+      align-items: center;
+      padding: 0;
+    }
+    body.sidebar-collapsed .sidebar-head {
+      width: 100%;
+      justify-content: center;
+      padding: 0;
+      min-height: auto;
+      display: block;
+    }
+    body.sidebar-collapsed .sidebar-logo-btn {
+      width: 100%;
+      height: auto;
+      min-height: 78px;
+      border-radius: 0;
+    }
+    body.sidebar-collapsed .sidebar-logo {
+      width: 56px;
+      margin: 16px auto 12px;
+    }
+    body.sidebar-collapsed .sidebar-brand,
+    body.sidebar-collapsed #sidebar-toggle-btn,
+    body.sidebar-collapsed .thread-panel {
+      display: none;
+    }
+    body.sidebar-collapsed .sidebar-divider {
+      width: 100%;
+      margin: 0 0 16px;
+    }
+    body.sidebar-collapsed #new-chat-btn {
+      min-height: 68px;
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      gap: 6px;
+      padding: 9px 6px;
+      border-radius: 0;
+      background: transparent;
+      font-size: 10.5px;
+      line-height: 1.15;
+      text-align: center;
+    }
+    body.sidebar-collapsed #signout-btn {
+      width: 100%;
+      min-height: 68px;
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      gap: 6px;
+      padding: 9px 6px 18px;
+      border-radius: 0;
+      font-size: 10.5px;
+      line-height: 1.15;
+      text-align: center;
+    }
+    body.sidebar-collapsed .chat-title {
+      left: 118px;
+    }
+    body:not(.sidebar-collapsed) .chat-title {
+      display: none;
+    }
+    body.sidebar-collapsed #chat-area,
+    body.sidebar-collapsed #input-row {
+      left: 78px;
+    }
+    body.sidebar-collapsed .bubble.user {
+      max-width: min(880px, calc(100vw - 180px));
+    }
+    #chart-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: none;
+      background: rgba(15, 23, 42, .54);
+      backdrop-filter: blur(5px);
+      padding: 26px;
+    }
+    #chart-modal.visible {
+      display: grid;
+      place-items: center;
+    }
+    #feedback-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 34;
+      display: none;
+      place-items: center;
+      padding: 26px;
+      background: rgba(15, 23, 42, .54);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+    }
+    #feedback-modal.visible {
+      display: grid;
+    }
+    .feedback-shell {
+      width: min(520px, 100%);
+      display: grid;
+      gap: 18px;
+      padding: 28px;
+      border: 1px solid rgba(255,255,255,.62);
+      border-radius: 8px;
+      background: linear-gradient(180deg, #ffffff 0%, #fbfcff 100%);
+      box-shadow: var(--shadow-strong);
+      color: var(--ink);
+    }
+    .feedback-head {
+      display: grid;
+      justify-items: center;
+      gap: 10px;
+      text-align: center;
+    }
+    .feedback-head img {
+      width: 68px;
+      height: 68px;
+      object-fit: contain;
+      border: 0;
+      margin: 0;
+      filter:
+        drop-shadow(0 0 16px rgba(0, 255, 202, .28))
+        drop-shadow(0 10px 18px rgba(15, 23, 42, .12));
+    }
+    .feedback-head h2 {
+      margin: 0;
+      color: #173431;
+      font-size: 21px;
+      line-height: 1.25;
+      font-weight: 760;
+    }
+    .feedback-head p {
+      margin: 0;
+      color: #607082;
+      font-size: 14px;
+      line-height: 1.45;
+      font-weight: 500;
+    }
+    #feedback-note {
+      width: 100%;
+      min-height: 138px;
+      resize: vertical;
+      padding: 14px 15px;
+      border: 1px solid #cfd9e7;
+      border-radius: 8px;
+      outline: none;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-size: 15px;
+      line-height: 1.5;
+      box-shadow: inset 0 1px 2px rgba(30, 42, 62, .04);
+    }
+    #feedback-note:focus {
+      border-color: #009F84;
+      box-shadow: 0 0 0 3px rgba(0, 159, 132, .14);
+    }
+    .feedback-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .feedback-button {
+      min-width: 104px;
+      min-height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 18px;
+      border: 0;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .feedback-button.secondary {
+      background: #eef3f8;
+      color: #314057;
+    }
+    .feedback-button.primary {
+      background: #009F84;
+      color: #fff;
+      box-shadow: 0 10px 22px rgba(0, 159, 132, .18);
+    }
+    .feedback-button:disabled {
+      opacity: .62;
+      cursor: default;
+    }
+    .feedback-status {
+      min-height: 42px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: #e8f8f2;
+      color: #0b705f;
+      font-size: 14px;
+      font-weight: 800;
+      text-align: center;
+    }
+    .feedback-status.visible {
+      display: flex;
+    }
+    .feedback-status.error {
+      background: #fff0f0;
+      color: #a83a3a;
+    }
+    body.quota-admin-active #chat-area,
+    body.quota-admin-active #input-row,
+    body.quota-admin-active #more-chat-btn,
+    body.quota-admin-active .chat-title {
+      display: none !important;
+    }
+    #quota-admin-modal {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 78px;
+      z-index: 4;
+      display: none;
+      padding: 26px 18px 28px 38px;
+      background: #fbfdfc;
+      overflow: auto;
+    }
+    #quota-admin-modal.visible {
+      display: block;
+    }
+    .quota-admin-shell {
+      width: min(1320px, 100%);
+      min-height: calc(100vh - 48px);
+      margin: 0;
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr);
+      gap: 10px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      overflow: visible;
+    }
+    .quota-admin-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 0 0 6px 2px;
+      border-bottom: 0;
+      background: transparent;
+    }
+    .quota-admin-head h2 {
+      margin: 0;
+      color: #173431;
+      font-size: 22px;
+      line-height: 1.2;
+      font-weight: 500;
+    }
+    .quota-admin-head p {
+      display: none;
+    }
+    .quota-admin-back {
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      border: 1px solid #cfe0da;
+      border-radius: 8px;
+      background: #fff;
+      color: #173431;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 750;
+      cursor: pointer;
+    }
+    .quota-admin-back:hover {
+      background: #e8f8f2;
+      color: var(--green-strong);
+    }
+    .quota-admin-tabs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 0 0 2px;
+      border: 0;
+      border-bottom: 1px solid #dce3ee;
+      border-radius: 0;
+      background: #fff;
+    }
+    .quota-tab {
+      min-height: 34px;
+      padding: 0 13px;
+      border: 1px solid transparent;
+      border-radius: 8px 8px 0 0;
+      background: transparent;
+      color: #334155;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 760;
+      cursor: pointer;
+    }
+    .quota-tab.active {
+      border-color: rgba(0, 159, 132, .26);
+      background: #e8f8f2;
+      color: var(--green-strong);
+    }
+    .quota-admin-grid {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+      padding: 0;
+      overflow: visible;
+    }
+    .quota-panel {
+      min-height: 0;
+      border: 1px solid #d7e1ee;
+      border-radius: 8px;
+      background: #fff;
+      overflow: hidden;
+    }
+    .user-search-panel {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 0;
+      padding: 0;
+      min-height: 46vh;
+      max-height: 50vh;
+    }
+    .quota-editor-panel {
+      display: grid;
+      grid-template-rows: auto auto auto minmax(0, 1fr) minmax(0, 1fr);
+      gap: 12px;
+      padding: 14px 12px;
+      overflow: visible;
+      min-height: 34vh;
+    }
+    .quota-editor-panel.empty {
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+    .quota-editor-panel.empty .quota-selected-user,
+    .quota-editor-panel.empty .quota-form,
+    .quota-editor-panel.empty .quota-admin-status,
+    .quota-editor-panel.empty .quota-table-wrap {
+      display: none;
+    }
+    .quota-label,
+    .quota-form label span {
+      color: #334155;
+      font-size: 12px;
+      line-height: 1.2;
+      font-weight: 800;
+    }
+    .quota-search-row {
+      display: grid;
+      grid-template-columns: minmax(160px, 320px) auto;
+      justify-content: end;
+      gap: 8px;
+      padding: 8px 12px 6px;
+      border-bottom: 1px solid #e5edf5;
+    }
+    .quota-search-row input,
+    .quota-form input,
+    .quota-form select {
+      width: 100%;
+      min-height: 38px;
+      border: 1px solid #cfd9e7;
+      border-radius: 7px;
+      padding: 0 10px;
+      outline: none;
+      color: var(--ink);
+      font: inherit;
+      font-size: 14px;
+      background: #fff;
+    }
+    .quota-search-row button,
+    .quota-actions button {
+      min-height: 38px;
+      border: 0;
+      border-radius: 7px;
+      padding: 0 12px;
+      background: var(--green-strong);
+      color: #fff;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .quota-actions button:disabled {
+      cursor: not-allowed;
+      opacity: .48;
+    }
+    #quota-clear-btn,
+    #quota-deactivate-btn,
+    #quota-recalc-btn {
+      background: #eef3f8;
+      color: #334155;
+    }
+    #quota-deactivate-btn {
+      color: #991b1b;
+    }
+    .quota-user-results {
+      min-height: 0;
+      overflow: auto;
+      border: 0;
+      border-radius: 0;
+      background: #fff;
+    }
+    .quota-user-table tr {
+      cursor: pointer;
+    }
+    .quota-user-table tr:hover,
+    .quota-user-table tr.active {
+      background: #f0fbf7;
+    }
+    .quota-user-table td:first-child {
+      display: grid;
+      gap: 2px;
+    }
+    .quota-user-row strong,
+    .quota-selected-user strong {
+      color: #173431;
+      font-size: 14px;
+      line-height: 1.25;
+    }
+    .quota-user-row span,
+    .quota-selected-user span {
+      color: #64748b;
+      font-size: 12px;
+      line-height: 1.25;
+    }
+    .quota-empty {
+      padding: 10px;
+      color: #64748b;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .quota-selected-user {
+      display: grid;
+      gap: 2px;
+      padding: 11px 12px;
+      border: 1px solid #dce3ee;
+      border-radius: 7px;
+      background: #f8fafc;
+      color: #64748b;
+      font-size: 13px;
+    }
+    .quota-details-heading {
+      margin: -2px 0 -4px;
+      color: #173431;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .quota-user-placeholder {
+      min-height: 240px;
+      display: none;
+      place-items: center;
+      padding: 28px;
+      border: 1px solid #d7e1ee;
+      border-radius: 8px;
+      background: #f8fafc;
+      text-align: center;
+    }
+    .quota-editor-panel.empty .quota-user-placeholder {
+      display: grid;
+    }
+    .quota-user-placeholder img {
+      width: 92px;
+      height: 92px;
+      object-fit: contain;
+      margin-bottom: 14px;
+      filter: drop-shadow(0 14px 26px rgba(0, 159, 132, .16));
+    }
+    .quota-user-placeholder strong {
+      display: block;
+      color: #07163f;
+      font-size: 22px;
+      line-height: 1.2;
+      font-weight: 700;
+    }
+    .quota-user-placeholder span {
+      display: block;
+      margin-top: 8px;
+      color: #334155;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .quota-form {
+      display: grid;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid #dce3ee;
+      border-radius: 0;
+      background: #fbfcff;
+    }
+    .quota-form-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .quota-form label {
+      display: grid;
+      gap: 5px;
+    }
+    .quota-check {
+      display: inline-flex !important;
+      align-items: center;
+      gap: 8px !important;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 750;
+    }
+    .quota-check input {
+      width: 16px;
+      min-height: 16px;
+      height: 16px;
+      padding: 0;
+    }
+    .quota-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .quota-admin-status {
+      display: none;
+      padding: 9px 10px;
+      border-radius: 7px;
+      background: #e8f8f2;
+      color: #007d69;
+      font-size: 13px;
+      font-weight: 750;
+    }
+    .quota-admin-status.visible {
+      display: block;
+    }
+    .quota-admin-status.error {
+      background: #fff1f1;
+      color: #991b1b;
+    }
+    .quota-table-wrap {
+      min-height: 0;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 8px;
+    }
+    .quota-table-wrap h3 {
+      margin: 0;
+      color: #173431;
+      font-size: 15px;
+      line-height: 1.2;
+      font-weight: 800;
+    }
+    .quota-list {
+      min-height: 80px;
+      overflow: auto;
+      border: 1px solid #dce3ee;
+      border-radius: 8px;
+      background: #fff;
+    }
+    .quota-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      line-height: 1.35;
+    }
+    .quota-table th,
+    .quota-table td {
+      padding: 8px 9px;
+      border-bottom: 1px solid #edf1f7;
+      text-align: left;
+      white-space: nowrap;
+    }
+    .quota-table th {
+      background: #f4f7fb;
+      color: #334155;
+      font-weight: 800;
+    }
+    .quota-table tr {
+      cursor: pointer;
+    }
+    .quota-table tr:hover,
+    .quota-table tr.active {
+      background: #f0fbf7;
+    }
+    .quota-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 22px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: #e8f8f2;
+      color: #007d69;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .quota-pill.inactive {
+      background: #f1f5f9;
+      color: #64748b;
+    }
+    .chart-modal-shell {
+      width: min(1180px, 100%);
+      height: min(760px, calc(100vh - 52px));
+      display: grid;
+      grid-template-rows: 48px minmax(0, 1fr);
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: var(--shadow-strong);
+      overflow: hidden;
+    }
+    .chart-modal-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+      background: #fbfcff;
+    }
+    .chart-modal-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #chart-modal-plot {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+    #input-row {
+      position: fixed;
+      left: 300px;
+      right: 0;
+      bottom: 0;
+      z-index: 5;
+      padding: 0 58px 36px;
+      background: linear-gradient(180deg, rgba(255,255,255,0), #fff 26%);
+    }
+    .composer {
+      width: min(784px, 100%);
+      min-height: 82px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 48px;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 12px 12px 24px;
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      background: #fff;
+      box-shadow: 0 2px 9px rgba(30, 42, 62, .14);
+    }
+    #msg-input {
+      width: 100%;
+      min-width: 0;
+      max-height: 168px;
+      min-height: 42px;
+      height: 42px;
+      padding: 0;
+      border: 0;
+      outline: none;
+      color: var(--ink);
+      font-size: 16px;
+      line-height: 1.45;
+      resize: none;
+      background: transparent;
+      font-family: inherit;
+      overflow-y: auto;
+    }
+    #msg-input::placeholder {
+      color: var(--muted);
+    }
+    #send-btn {
+      width: 48px;
+      height: 48px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 15px;
+      background: var(--send);
+      color: #fff;
+      cursor: pointer;
+      box-shadow: none;
+      transition: transform .15s ease, opacity .15s ease, background .15s ease, box-shadow .15s ease;
+    }
+    #send-btn:hover {
+      transform: translateY(-1px);
+      background: #008d76;
+      box-shadow: none;
+    }
+    #send-btn.stop-mode {
+      background: #dc2626;
+      box-shadow: none;
+    }
+    #send-btn.stop-mode:hover {
+      background: #b91c1c;
+    }
+    #send-btn.stopping-mode {
+      background: #ef4444;
+      color: #fff;
+      opacity: 1;
+    }
+    .send-icon {
+      width: 22px;
+      height: 22px;
+      display: block;
+    }
+    @media (max-width: 760px) {
+      :root {
+        --input-clearance: 132px;
+      }
+      .landing-nav {
+        padding: 12px 0 26px 14px;
+      }
+      .brand-lockup img {
+        width: 104px;
+      }
+      .landing-content {
+        padding: 0 18px 38px;
+      }
+      .signin-card {
+        width: 100%;
+        min-height: 440px;
+        padding: 28px 24px 26px;
+      }
+      .card-logo {
+        width: 82px;
+        height: 82px;
+        margin-bottom: 6px;
+      }
+      .signin-card h1 {
+        font-size: 25px;
+      }
+      .card-lead {
+        margin-top: 9px;
+        font-size: 17px;
+      }
+      .card-visual {
+        min-height: 112px;
+        margin: 10px 0 8px;
+      }
+      .card-visual img {
+        width: 224px;
+        height: 152px;
+      }
+      #chat-area {
+        top: 50px;
+        left: 62px;
+        padding: 10px 16px 24px 16px;
+        scroll-padding-top: 12px;
+      }
+      .chat-stream {
+        gap: 22px;
+      }
+      .msg-wrap.agent {
+        grid-template-columns: 44px minmax(0, 1fr);
+        padding-left: 0;
+        gap: 12px;
+      }
+      .response-actions {
+        grid-column: 2;
+        margin-top: -4px;
+      }
+      .msg-wrap.user {
+        grid-template-columns: minmax(0, 1fr) 38px;
+        padding-right: 0;
+        gap: 12px;
+      }
+      .bubble.user {
+        max-width: 100%;
+      }
+      .bubble {
+        font-size: 15px;
+        line-height: 1.75;
+      }
+      #input-row {
+        left: 62px;
+        padding: 0 16px 28px;
+      }
+      #quota-admin-modal {
+        left: 62px;
+        padding: 16px;
+      }
+      .quota-admin-shell {
+        min-height: calc(100vh - 32px);
+      }
+      .quota-admin-head {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+      .quota-search-row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .quota-form-row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      #more-chat-btn,
+      body.sidebar-collapsed #more-chat-btn {
+        left: calc(62px + ((100vw - 62px) / 2));
+        bottom: 96px;
+      }
+      .chat-title {
+        top: 24px;
+        left: 78px;
+      }
+      .chat-title span {
+        padding: 0;
+        font-size: 18px;
+      }
+      .chat-sidebar {
+        width: 62px;
+        align-items: center;
+        padding: 0;
+      }
+      .sidebar-head {
+        width: 100%;
+        display: block;
+        min-height: auto;
+        padding: 0;
+      }
+      .sidebar-logo-btn {
+        width: 100%;
+        height: auto;
+        min-height: 70px;
+        border-radius: 0;
+      }
+      .sidebar-logo {
+        width: 44px;
+        margin: 14px auto 12px;
+      }
+      .sidebar-brand,
+      #sidebar-toggle-btn {
+        display: none;
+      }
+      .sidebar-divider {
+        width: 100%;
+        margin: 0 0 12px;
+      }
+      #new-chat-btn {
+        min-height: 58px;
+        display: grid;
+        justify-items: center;
+        align-content: center;
+        gap: 5px;
+        padding: 8px 4px;
+        border-radius: 0;
+        background: transparent;
+        font-size: 10px;
+      }
+      .thread-panel {
+        display: none;
+      }
+      #new-chat-btn svg {
+        width: 20px;
+        height: 20px;
+      }
+      #profile-menu-btn {
+        min-height: 58px;
+        display: grid;
+        justify-items: center;
+        align-content: center;
+        gap: 5px;
+        padding: 8px 4px 14px;
+        border-radius: 0;
+        font-size: 10px;
+      }
+      .profile-name {
+        display: none;
+      }
+      #profile-menu {
+        left: 60px;
+        right: auto;
+        bottom: 12px;
+        width: 186px;
+      }
+      .welcome-card img {
+        width: 92px;
+        height: 92px;
+      }
+      .welcome-card h2 {
+        font-size: 24px;
+      }
+      .welcome-card p {
+        font-size: 14px;
+      }
+      .composer {
+        min-height: 70px;
+        grid-template-columns: minmax(0, 1fr) 46px;
+        border-radius: 22px;
+        padding-left: 18px;
+      }
+      #msg-input {
+        font-size: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <section id="landing-page" aria-label="Sales Fabric Agent landing page">
+    <header class="landing-nav">
+      <div class="brand-lockup">
+        <img src="/static/images/Logo.png" alt="Bonide logo">
+      </div>
+    </header>
+
+    <div class="landing-content">
+      <div class="signin-card">
+        <img class="card-logo" src="/static/images/cjlogo2.png" alt="CJ's Data Minion logo">
+        <h1>CJ's Data Minion</h1>
+        <p class="card-lead">Your intelligent gateway to Fabric-powered business insights.</p>
+        <div class="card-visual" aria-hidden="true">
+          <img src="/static/images/ai_theme-green-transparent.png" alt="">
+        </div>
+        <button id="landing-signin-btn" type="button">Sign in to continue</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="app">
+    <aside class="chat-sidebar" aria-label="Chat navigation">
+      <div class="sidebar-head">
+        <button id="sidebar-logo-btn" class="sidebar-logo-btn" type="button" aria-label="Expand sidebar">
+          <img class="sidebar-logo" src="/static/images/cjlogo2.png" alt="CJ's Data Minion logo">
+        </button>
+        <div class="sidebar-brand">CJ's Data Minion</div>
+        <button id="sidebar-toggle-btn" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 6 9 12l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+      <div class="sidebar-divider" aria-hidden="true"></div>
+      <button id="new-chat-btn" type="button" aria-label="Start a new chat">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+        <span>New Chat</span>
+      </button>
+      <div class="thread-panel" aria-label="Recent chats">
+        <label class="thread-search" aria-label="Search chats">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10.8 5a5.8 5.8 0 1 1 0 11.6 5.8 5.8 0 0 1 0-11.6Zm0 2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Zm4.6 8 4.2 4.2-1.4 1.4-4.2-4.2 1.4-1.4Z" fill="currentColor"/>
+          </svg>
+          <input id="thread-search-input" type="search" placeholder="Search chats" autocomplete="off">
+        </label>
+        <div class="thread-heading">Recents</div>
+        <div id="thread-list">
+          <div class="thread-empty">No saved chats yet.</div>
+        </div>
+      </div>
+      <button id="signout-btn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3v9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M7.2 6.8a7 7 0 1 0 9.6 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+        <span>Sign Out</span>
+      </button>
+    </aside>
+
+    <header class="chat-title" aria-label="Application name">
+      <span>CJ's Data Minion</span>
+    </header>
+
+    <main id="chat-area">
+      <div class="chat-stream" id="chat-stream"></div>
+    </main>
+
+    <div id="chart-modal" role="dialog" aria-modal="true" aria-label="Expanded visualization preview">
+      <div class="chart-modal-shell">
+        <div class="chart-modal-toolbar">
+          <div class="chart-modal-actions">
+            <button class="icon-btn" id="modal-zoom-in-btn" type="button" aria-label="Zoom in" title="Zoom in">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.17 10.44l4.45 4.44-1.41 1.42-4.45-4.45A6.5 6.5 0 1 1 10.5 4Zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Zm1 2v1.5H13v2h-1.5V13h-2v-1.5H8v-2h1.5V8h2Z" fill="currentColor"/></svg>
+            </button>
+            <button class="icon-btn" id="modal-zoom-out-btn" type="button" aria-label="Zoom out" title="Zoom out">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.17 10.44l4.45 4.44-1.41 1.42-4.45-4.45A6.5 6.5 0 1 1 10.5 4Zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM8 9.5h5v2H8v-2Z" fill="currentColor"/></svg>
+            </button>
+            <button class="icon-btn" id="modal-reset-btn" type="button" aria-label="Reset view" title="Reset view">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a7 7 0 1 1-6.32 4H3l4-4 4 4H7.9A5 5 0 1 0 12 7V5Z" fill="currentColor"/></svg>
+            </button>
+          </div>
+          <div class="chart-modal-actions">
+            <div class="download-menu-wrap">
+              <button class="icon-btn" id="modal-download-btn" type="button" aria-label="Download" title="Download">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.2l3.7-3.7 1.4 1.4-6.1 6.1-6.1-6.1 1.4-1.4 3.7 3.7V3h2Zm-7 16h14v2H5v-2Z" fill="currentColor"/></svg>
+              </button>
+              <div class="download-menu" id="modal-download-menu" role="menu" aria-label="Download options">
+                <button type="button" id="modal-download-image-btn" role="menuitem">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5V5Zm2 2v7.6l2.7-2.7 2.3 2.3 3.3-4.2L17 12.2V7H7Zm0 10h10v-1.5l-1.8-2.3-3 3.8-2.5-2.5L7 17Zm2.5-8.8a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6Z" fill="currentColor"/></svg>
+                  Chart Image
+                </button>
+                <button type="button" id="modal-download-data-btn" role="menuitem">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5V3Zm9 2.5V8h2.5L14 5.5ZM7 11h10v2H7v-2Zm0 4h10v2H7v-2Z" fill="currentColor"/></svg>
+                  Chart Data
+                </button>
+              </div>
+            </div>
+            <button class="icon-btn" id="modal-close-btn" type="button" aria-label="Close preview" title="Close">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4 6.4 5Z" fill="currentColor"/></svg>
+            </button>
+          </div>
+        </div>
+        <div id="chart-modal-plot"></div>
+      </div>
+    </div>
+
+    <div id="feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-title">
+      <div class="feedback-shell">
+        <div class="feedback-head">
+          <img src="/static/images/cjlogo2.png" alt="">
+          <h2 id="feedback-title">Suggest an improvement</h2>
+          <p>Your note will be saved with this response in the feedback log.</p>
+        </div>
+        <textarea id="feedback-note" placeholder="What would make this answer better?"></textarea>
+        <div class="feedback-status" id="feedback-status" role="status" aria-live="polite"></div>
+        <div class="feedback-actions">
+          <button class="feedback-button secondary" id="feedback-cancel-btn" type="button">Cancel</button>
+          <button class="feedback-button primary" id="feedback-submit-btn" type="button">Submit</button>
+        </div>
+      </div>
+    </div>
+
+    <button id="more-chat-btn" type="button" aria-label="Jump to the end of the current response">
+      More chat
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M5.4 7.2 10 11.8l4.6-4.6 1.1 1.1L10 14 4.3 8.3l1.1-1.1Z" fill="currentColor"/>
+      </svg>
+    </button>
+
+    <form id="input-row">
+      <div class="composer">
+        <textarea id="msg-input" placeholder="Ask Fabric Agent..." autocomplete="off" rows="1"></textarea>
+        <button id="send-btn" type="submit" aria-label="Send message">
+          <svg class="send-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 12.7 19.4 5.2c.7-.3 1.4.4 1 1.1l-7.5 15.4c-.3.7-1.3.6-1.5-.1L9.7 15 4.1 13.9c-.7-.2-.8-1-.1-1.2Zm6.8 1.1 1.4 5.3 5.6-11.6-10.9 5.3 4.5.9 4.1-4.1-3.7 4.2Z" fill="currentColor"/>
+          </svg>
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    let threadId = null;
+    const area = document.getElementById("chat-area");
+    const stream = document.getElementById("chat-stream");
+    const input = document.getElementById("msg-input");
+    const form = document.getElementById("input-row");
+    const button = document.getElementById("send-btn");
+    const moreChatButton = document.getElementById("more-chat-btn");
+    const newChatButton = document.getElementById("new-chat-btn");
+    const sidebarLogoButton = document.getElementById("sidebar-logo-btn");
+    const sidebarToggleButton = document.getElementById("sidebar-toggle-btn");
+    const threadList = document.getElementById("thread-list");
+    const threadSearchInput = document.getElementById("thread-search-input");
+    const profileMenuButton = null;
+    const profileMenu = null;
+    const sidebarProfileAvatar = null;
+    const sidebarProfileName = null;
+    const manageUsersButton = null;
+    const signOutButton = document.getElementById("signout-btn");
+    const chartModal = document.getElementById("chart-modal");
+    const modalPlot = document.getElementById("chart-modal-plot");
+    const modalZoomInButton = document.getElementById("modal-zoom-in-btn");
+    const modalZoomOutButton = document.getElementById("modal-zoom-out-btn");
+    const modalResetButton = document.getElementById("modal-reset-btn");
+    const modalDownloadButton = document.getElementById("modal-download-btn");
+    const modalDownloadMenu = document.getElementById("modal-download-menu");
+    const modalDownloadImageButton = document.getElementById("modal-download-image-btn");
+    const modalDownloadDataButton = document.getElementById("modal-download-data-btn");
+    const modalCloseButton = document.getElementById("modal-close-btn");
+    const feedbackModal = document.getElementById("feedback-modal");
+    const feedbackNote = document.getElementById("feedback-note");
+    const feedbackStatus = document.getElementById("feedback-status");
+    const feedbackCancelButton = document.getElementById("feedback-cancel-btn");
+    const feedbackSubmitButton = document.getElementById("feedback-submit-btn");
+    const quotaAdminModal = document.getElementById("quota-admin-modal");
+    const quotaAdminCloseButton = document.getElementById("quota-admin-close-btn");
+    const quotaUserSearchInput = document.getElementById("quota-user-search");
+    const quotaUserSearchButton = document.getElementById("quota-user-search-btn");
+    const quotaUserResults = document.getElementById("quota-user-results");
+    const quotaSelectedUser = document.getElementById("quota-selected-user");
+    const quotaForm = document.getElementById("quota-form");
+    const quotaIdInput = document.getElementById("quota-id");
+    const quotaPeriodTypeInput = document.getElementById("quota-period-type");
+    const quotaRequestQuotaInput = document.getElementById("quota-request-quota");
+    const quotaStartDateInput = document.getElementById("quota-start-date");
+    const quotaEndDateInput = document.getElementById("quota-end-date");
+    const quotaIsActiveInput = document.getElementById("quota-is-active");
+    const quotaSaveButton = document.getElementById("quota-save-btn");
+    const quotaClearButton = document.getElementById("quota-clear-btn");
+    const quotaDeactivateButton = document.getElementById("quota-deactivate-btn");
+    const quotaRecalcButton = document.getElementById("quota-recalc-btn");
+    const quotaAdminStatus = document.getElementById("quota-admin-status");
+    const quotaRulesList = document.getElementById("quota-rules-list");
+    const quotaUsageList = document.getElementById("quota-usage-list");
+    const landingSignInButton = document.getElementById("landing-signin-btn");
+    const landingAuthStatus = null;
+    const CHAT_STATE_KEY = "fabric-agent-chat-state-v1";
+    const LANDING_STATE_KEY = "fabric-agent-landing-entered-v1";
+    const ENTRA_CLIENT_ID = "5d02a7bf-b20e-4b88-bead-8c54ae474ef0";
+    const ENTRA_TENANT_ID = "bd8f87a0-d05d-46c4-a975-e326112a909a";
+    const ENTRA_SCOPES = ["openid", "profile"];
+    const GRAPH_PROFILE_SCOPES = ["User.Read"];
+    const msalClient = new msal.PublicClientApplication({
+      auth: {
+        clientId: ENTRA_CLIENT_ID,
+        authority: `https://login.microsoftonline.com/${ENTRA_TENANT_ID}`,
+        redirectUri: window.location.origin + "/"
+      },
+      cache: {
+        cacheLocation: "localStorage",
+        storeAuthStateInCookie: false
+      }
+    });
+    let activeResponse = null;
+    let keepResponseEndInView = false;
+    let welcomeStarted = false;
+    let chatMessages = [];
+    let cachedThreads = [];
+    let activeModalChart = null;
+    let activeRequestController = null;
+    let activeChatRequestId = null;
+    let requestPending = false;
+    let activeStopRequested = false;
+    let stopCooldownUntil = 0;
+    let userPhotoPromise = null;
+    let userPhotoUrl = null;
+    let lastUserMessage = "";
+    let activeFeedbackContext = null;
+    let feedbackDismissTimer = null;
+    let msalReadyPromise = null;
+    let quotaAdminState = {
+      isAdmin: false,
+      selectedUser: null,
+      detail: null
+    };
+
+    const sendIconMarkup = '<svg class="send-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.7 19.4 5.2c.7-.3 1.4.4 1 1.1l-7.5 15.4c-.3.7-1.3.6-1.5-.1L9.7 15 4.1 13.9c-.7-.2-.8-1-.1-1.2Zm6.8 1.1 1.4 5.3 5.6-11.6-10.9 5.3 4.5.9 4.1-4.1-3.7 4.2Z" fill="currentColor"/></svg>';
+    const stopIconMarkup = '<svg class="send-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>';
+    const actionIconMarkup = {
+      like: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v10H4V10h3Zm3.2 10a2 2 0 0 1-2-2v-7.4c0-.5.2-1 .5-1.4L13.8 3l1.2.8c.9.6 1.2 1.8.7 2.8L14.6 9H20a2 2 0 0 1 2 2.3l-1 7a2 2 0 0 1-2 1.7h-8.8Z" fill="currentColor"/></svg>',
+      dislike: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v10H4V4h3Zm3.2 0H19a2 2 0 0 1 2 1.7l1 7A2 2 0 0 1 20 15h-5.4l1.1 2.4c.5 1 .2 2.2-.7 2.8l-1.2.8-5.1-6.2a2.1 2.1 0 0 1-.5-1.4V6a2 2 0 0 1 2-2Z" fill="currentColor"/></svg>',
+      suggest: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.8A2.8 2.8 0 0 1 6.8 3h10.4A2.8 2.8 0 0 1 20 5.8v7.4a2.8 2.8 0 0 1-2.8 2.8H11l-4.8 4v-4A2.8 2.8 0 0 1 4 13.2V5.8Zm4 2.4v1.6h8V8.2H8Zm0 4v1.6h5.8v-1.6H8Z" fill="currentColor"/></svg>',
+      copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-1v-2h1a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1H8Zm-4 4a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-8Zm3-1a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H7Z" fill="currentColor"/></svg>',
+      share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16.1c-.8 0-1.5.3-2 .8L8.9 12.7a3 3 0 0 0 0-1.4L16 7.1A3 3 0 1 0 15 5a3 3 0 0 0 .1.7L8 9.9a3 3 0 1 0 0 4.2l7.1 4.2A3 3 0 1 0 18 16.1Z" fill="currentColor"/></svg>'
+    };
+
+    function setSendButtonMode(mode) {
+      requestPending = mode === "stop";
+      button.classList.toggle("stop-mode", requestPending);
+      button.classList.remove("stopping-mode");
+      button.setAttribute("aria-label", requestPending ? "Stop request" : "Send message");
+      button.innerHTML = requestPending ? stopIconMarkup : sendIconMarkup;
+    }
+
+    function setSidebarCollapsed(collapsed) {
+      document.body.classList.toggle("sidebar-collapsed", collapsed);
+      sidebarLogoButton.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Sidebar logo");
+      requestAnimationFrame(updateMoreChatButton);
+    }
+
+    function stopActiveRequest(forceAbort = false) {
+      const requestId = activeChatRequestId;
+      if (!requestId && !activeRequestController) return;
+      if (requestId) {
+        fetch(`/chat/stop/${encodeURIComponent(requestId)}`, { method: "POST" })
+          .catch(error => console.warn("Stop request failed", error));
+      }
+      activeStopRequested = true;
+      input.disabled = true;
+      button.disabled = true;
+      button.classList.add("stopping-mode");
+      button.setAttribute("aria-label", "Stopping request");
+      const thinkingBubble = stream.querySelector(".bubble.thinking");
+      if (thinkingBubble) thinkingBubble.classList.add("stopping");
+      if (forceAbort && activeRequestController) {
+        activeRequestController.abort();
+      }
+      stopCooldownUntil = Date.now() + 8000;
+    }
+
+    function setActiveMsalAccount(account) {
+      if (account) {
+        msalClient.setActiveAccount(account);
+        localStorage.setItem("fabric-agent-active-account-id", account.homeAccountId);
+      }
+    }
+
+    function getCachedMsalAccount() {
+      const accounts = msalClient.getAllAccounts();
+      if (!accounts.length) return null;
+      const cachedId = localStorage.getItem("fabric-agent-active-account-id");
+      return accounts.find(account => account.homeAccountId === cachedId) || accounts[0];
+    }
+
+    function currentUserId() {
+      const account = msalClient.getActiveAccount() || getCachedMsalAccount();
+      return (account && (account.username || account.homeAccountId)) || "anonymous";
+    }
+
+    function currentUserLabel() {
+      const account = msalClient.getActiveAccount() || getCachedMsalAccount();
+      return (account && (account.name || account.username)) || "User";
+    }
+
+    function currentDisplayName() {
+      const account = msalClient.getActiveAccount() || getCachedMsalAccount();
+      return (account && account.name) || currentUserLabel();
+    }
+
+    function currentUserEmail() {
+      const account = msalClient.getActiveAccount() || getCachedMsalAccount();
+      return (account && account.username) || "";
+    }
+
+    function userInitials() {
+      const account = msalClient.getActiveAccount() || getCachedMsalAccount();
+      const source = account && (account.name || account.username) ? account.name || account.username : "User";
+      const parts = source
+        .replace(/@.*/, "")
+        .split(/[\s._-]+/)
+        .filter(Boolean);
+      return (parts[0]?.[0] || "U").toUpperCase() + (parts[1]?.[0] || "").toUpperCase();
+    }
+
+    async function getUserPhotoUrl() {
+      if (userPhotoUrl) return userPhotoUrl;
+      if (userPhotoPromise) return userPhotoPromise;
+      const account = msalClient.getActiveAccount() || getCachedMsalAccount();
+      if (!account) return null;
+
+      userPhotoPromise = msalClient.acquireTokenSilent({
+        account,
+        scopes: GRAPH_PROFILE_SCOPES
+      })
+        .then(token => fetch("https://graph.microsoft.com/v1.0/me/photo/$value", {
+          headers: { Authorization: `Bearer ${token.accessToken}` }
+        }))
+        .then(response => response.ok ? response.blob() : null)
+        .then(blob => {
+          if (!blob) return null;
+          userPhotoUrl = URL.createObjectURL(blob);
+          return userPhotoUrl;
+        })
+        .catch(() => null);
+
+      return userPhotoPromise;
+    }
+
+    function applyUserAvatar(avatar) {
+      avatar.textContent = userInitials();
+      avatar.title = (msalClient.getActiveAccount() || getCachedMsalAccount())?.name || "Signed-in user";
+      getUserPhotoUrl().then(photoUrl => {
+        if (!photoUrl || !avatar.isConnected) return;
+        avatar.innerHTML = "";
+        const img = document.createElement("img");
+        img.src = photoUrl;
+        img.alt = "";
+        avatar.appendChild(img);
+      });
+    }
+
+    function updateProfileMenu() {
+      if (sidebarProfileAvatar) applyUserAvatar(sidebarProfileAvatar);
+      if (sidebarProfileName) sidebarProfileName.textContent = currentDisplayName();
+    }
+
+    function setProfileMenuOpen(open) {
+      if (!profileMenu || !profileMenuButton) return;
+      profileMenu.classList.toggle("open", open);
+      profileMenuButton.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    async function refreshAdminStatus() {
+      const email = currentUserEmail();
+      if (!email || !manageUsersButton) return;
+      try {
+        const response = await fetch(`/admin/quota/me?user_email=${encodeURIComponent(email)}`);
+        const data = await response.json();
+        quotaAdminState.isAdmin = Boolean(data.is_admin);
+        manageUsersButton.hidden = !quotaAdminState.isAdmin;
+      } catch (error) {
+        quotaAdminState.isAdmin = false;
+        manageUsersButton.hidden = true;
+      }
+    }
+
+    function showQuotaStatus(message, isError = false) {
+      if (!quotaAdminStatus) return;
+      quotaAdminStatus.textContent = message || "";
+      quotaAdminStatus.classList.toggle("visible", Boolean(message));
+      quotaAdminStatus.classList.toggle("error", Boolean(isError));
+    }
+
+    function resetQuotaUserWorkspace() {
+      quotaAdminState.selectedUser = null;
+      quotaAdminState.detail = null;
+      document.querySelector(".quota-editor-panel")?.classList.add("empty");
+      quotaSelectedUser.innerHTML = "No user selected.";
+      quotaRulesList.innerHTML = '<div class="quota-empty">Select a user to view quota rules.</div>';
+      quotaUsageList.innerHTML = '<div class="quota-empty">Select a user to view usage periods.</div>';
+      clearQuotaForm(false);
+    }
+
+    function openQuotaAdminModal() {
+      if (!quotaAdminState.isAdmin || !quotaAdminModal) return;
+      setProfileMenuOpen(false);
+      setSidebarCollapsed(true);
+      document.body.classList.add("quota-admin-active");
+      quotaAdminModal.classList.add("visible");
+      showQuotaStatus("");
+      resetQuotaUserWorkspace();
+      searchQuotaUsers();
+      requestAnimationFrame(() => quotaUserSearchInput?.focus());
+    }
+
+    function closeQuotaAdminModal() {
+      quotaAdminModal?.classList.remove("visible");
+      document.body.classList.remove("quota-admin-active");
+      requestAnimationFrame(updateMoreChatButton);
+    }
+
+    async function adminFetch(url, options = {}) {
+      const response = await fetch(url, options);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Admin request failed.");
+      return data;
+    }
+
+    async function searchQuotaUsers() {
+      const query = quotaUserSearchInput?.value.trim() || "";
+      showQuotaStatus("");
+      quotaUserResults.innerHTML = '<div class="quota-empty">Loading AI credits...</div>';
+      try {
+        const data = await adminFetch(`/admin/quota/users?admin_email=${encodeURIComponent(currentUserEmail())}&search=${encodeURIComponent(query)}`);
+        renderQuotaUserResults(data.users || []);
+      } catch (error) {
+        quotaUserResults.innerHTML = `<div class="quota-empty">${escapeHtml(error.message)}</div>`;
+      }
+    }
+
+    function renderQuotaUserResults(users) {
+      quotaUserResults.innerHTML = "";
+      if (!users.length) {
+        quotaUserResults.innerHTML = '<div class="quota-empty">No users found.</div>';
+        return;
+      }
+      quotaUserResults.innerHTML = `
+        <table class="quota-table quota-user-table">
+          <thead><tr><th>User</th><th>Requests Allowed</th><th>Start</th><th>End</th><th>Status</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      `;
+      const body = quotaUserResults.querySelector("tbody");
+      for (const user of users) {
+        const row = document.createElement("tr");
+        row.className = "quota-user-row";
+        row.classList.toggle("active", quotaAdminState.selectedUser?.user_key === user.user_key);
+        const statusText = user.quota_is_active ? "Active" : "No quota";
+        row.innerHTML = `
+          <td><strong>${escapeHtml(user.display_name || user.email || "User")}</strong><span>${escapeHtml(user.email || "")}</span></td>
+          <td>${escapeHtml(user.request_quota ?? "")}</td>
+          <td>${escapeHtml(user.effective_start_date || "")}</td>
+          <td>${escapeHtml(user.effective_end_date || "")}</td>
+          <td><span class="quota-pill ${user.quota_is_active ? "" : "inactive"}">${escapeHtml(statusText)}</span></td>
+        `;
+        row.addEventListener("click", () => loadQuotaUserDetail(user.user_key));
+        body.appendChild(row);
+      }
+    }
+
+    async function loadQuotaUserDetail(userKey) {
+      showQuotaStatus("Loading quota details...");
+      try {
+        const data = await adminFetch(`/admin/quota/users/${encodeURIComponent(userKey)}?admin_email=${encodeURIComponent(currentUserEmail())}`);
+        quotaAdminState.selectedUser = data.user || null;
+        quotaAdminState.detail = data;
+        renderQuotaDetail(data);
+        clearQuotaForm(false);
+        showQuotaStatus("");
+      } catch (error) {
+        showQuotaStatus(error.message, true);
+      }
+    }
+
+    function renderQuotaDetail(data) {
+      const user = data.user || {};
+      document.querySelector(".quota-editor-panel")?.classList.toggle("empty", !user.user_key);
+      quotaSelectedUser.innerHTML = user.user_key
+        ? `<strong>${escapeHtml(user.display_name || user.email || "Selected user")}</strong><span>${escapeHtml(user.email || "")}</span>`
+        : "No user selected.";
+      renderQuotaRules(data.quotas || []);
+      renderQuotaUsage(data.usage_periods || []);
+    }
+
+    function renderQuotaRules(quotas) {
+      if (!quotas.length) {
+        quotaRulesList.innerHTML = '<div class="quota-empty">No quota rules for this user.</div>';
+        return;
+      }
+      quotaRulesList.innerHTML = `
+        <table class="quota-table">
+          <thead><tr><th>Status</th><th>Frequency</th><th>Requests</th><th>Start</th><th>End</th><th>ID</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      `;
+      const body = quotaRulesList.querySelector("tbody");
+      for (const quota of quotas) {
+        const row = document.createElement("tr");
+        row.dataset.quotaId = quota.user_agent_quota_id;
+        row.innerHTML = `
+          <td><span class="quota-pill ${quota.is_active ? "" : "inactive"}">${quota.is_active ? "Active" : "Inactive"}</span></td>
+          <td>${escapeHtml(quota.quota_period_type || "")}</td>
+          <td>${escapeHtml(quota.request_quota ?? "")}</td>
+          <td>${escapeHtml(quota.effective_start_date || "")}</td>
+          <td>${escapeHtml(quota.effective_end_date || "")}</td>
+          <td>${escapeHtml(quota.user_agent_quota_id || "")}</td>
+        `;
+        row.addEventListener("click", () => selectQuotaRule(quota));
+        body.appendChild(row);
+      }
+    }
+
+    function renderQuotaUsage(periods) {
+      if (!periods.length) {
+        quotaUsageList.innerHTML = '<div class="quota-empty">No usage periods yet.</div>';
+        return;
+      }
+      quotaUsageList.innerHTML = `
+        <table class="quota-table">
+          <thead><tr><th>Period</th><th>Frequency</th><th>Used</th><th>Remaining</th><th>Quota ID</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      `;
+      const body = quotaUsageList.querySelector("tbody");
+      for (const period of periods) {
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td>${escapeHtml(period.period_start_date || "")} to ${escapeHtml(period.period_end_date || "")}</td>
+          <td>${escapeHtml(period.quota_period_type || "")}</td>
+          <td>${escapeHtml(period.used_requests ?? "")}</td>
+          <td>${escapeHtml(period.remaining_requests ?? "")}</td>
+          <td>${escapeHtml(period.user_agent_quota_id || "")}</td>
+        `;
+        body.appendChild(row);
+      }
+    }
+
+    function clearQuotaForm(showMessage = true) {
+      quotaIdInput.value = "";
+      quotaPeriodTypeInput.value = "MONTHLY";
+      quotaRequestQuotaInput.value = "50";
+      quotaStartDateInput.value = new Date().toISOString().slice(0, 10);
+      quotaEndDateInput.value = "";
+      quotaIsActiveInput.checked = true;
+      quotaSaveButton.textContent = "Create Quota";
+      quotaDeactivateButton.disabled = true;
+      quotaRecalcButton.disabled = true;
+      quotaRulesList.querySelectorAll("tr.active").forEach(row => row.classList.remove("active"));
+      if (showMessage) showQuotaStatus("");
+    }
+
+    function selectQuotaRule(quota) {
+      quotaIdInput.value = quota.user_agent_quota_id || "";
+      quotaPeriodTypeInput.value = quota.quota_period_type || "MONTHLY";
+      quotaRequestQuotaInput.value = quota.request_quota || 50;
+      quotaStartDateInput.value = quota.effective_start_date || "";
+      quotaEndDateInput.value = quota.effective_end_date || "";
+      quotaIsActiveInput.checked = Boolean(quota.is_active);
+      quotaSaveButton.textContent = "Update Quota";
+      quotaDeactivateButton.disabled = !quota.user_agent_quota_id || !quota.is_active;
+      quotaRecalcButton.disabled = !quota.user_agent_quota_id;
+      quotaRulesList.querySelectorAll("tr").forEach(row => {
+        row.classList.toggle("active", row.dataset.quotaId === String(quota.user_agent_quota_id));
+      });
+    }
+
+    function quotaPayload() {
+      if (!quotaAdminState.selectedUser?.user_key) {
+        throw new Error("Select a user first.");
+      }
+      return {
+        admin_email: currentUserEmail(),
+        user_key: quotaAdminState.selectedUser.user_key,
+        quota_period_type: quotaPeriodTypeInput.value,
+        request_quota: Number(quotaRequestQuotaInput.value),
+        effective_start_date: quotaStartDateInput.value,
+        effective_end_date: quotaEndDateInput.value || null,
+        is_active: quotaIsActiveInput.checked
+      };
+    }
+
+    async function saveQuotaForm(event) {
+      event.preventDefault();
+      showQuotaStatus("Saving quota...");
+      try {
+        const payload = quotaPayload();
+        const quotaId = quotaIdInput.value;
+        const data = quotaId
+          ? await adminFetch(`/admin/quota/${encodeURIComponent(quotaId)}`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            })
+          : await adminFetch("/admin/quota", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            });
+        quotaAdminState.detail = data;
+        quotaAdminState.selectedUser = data.user || quotaAdminState.selectedUser;
+        renderQuotaDetail(data);
+        clearQuotaForm(false);
+        showQuotaStatus("Quota saved.");
+      } catch (error) {
+        showQuotaStatus(error.message, true);
+      }
+    }
+
+    async function deactivateSelectedQuota() {
+      const quotaId = quotaIdInput.value;
+      if (!quotaId) return;
+      showQuotaStatus("Deactivating quota...");
+      try {
+        const data = await adminFetch(`/admin/quota/${encodeURIComponent(quotaId)}/deactivate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ admin_email: currentUserEmail() })
+        });
+        quotaAdminState.detail = data;
+        renderQuotaDetail(data);
+        clearQuotaForm(false);
+        showQuotaStatus("Quota deactivated.");
+      } catch (error) {
+        showQuotaStatus(error.message, true);
+      }
+    }
+
+    async function recalculateSelectedQuota() {
+      const quotaId = quotaIdInput.value;
+      if (!quotaId) return;
+      showQuotaStatus("Recalculating current period...");
+      try {
+        const data = await adminFetch(`/admin/quota/${encodeURIComponent(quotaId)}/recalculate-current-period`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ admin_email: currentUserEmail() })
+        });
+        quotaAdminState.detail = data;
+        renderQuotaDetail(data);
+        showQuotaStatus("Current period recalculated.");
+      } catch (error) {
+        showQuotaStatus(error.message, true);
+      }
+    }
+
+    function setLandingAuthStatus(message = "", isError = false) {
+      if (!landingAuthStatus) return;
+      landingAuthStatus.textContent = message;
+      landingAuthStatus.classList.toggle("error", Boolean(isError));
+    }
+
+    function setLandingSignInBusy(isBusy, message = "") {
+      if (!landingSignInButton) return;
+      landingSignInButton.disabled = false;
+      landingSignInButton.textContent = "Sign in to continue";
+    }
+
+    async function initializeMsal() {
+      if (!msalReadyPromise) {
+        msalReadyPromise = typeof msalClient.initialize === "function"
+          ? msalClient.initialize()
+          : Promise.resolve();
+      }
+      return msalReadyPromise;
+    }
+
+    async function ensureSignedIn() {
+      await initializeMsal();
+      let account = msalClient.getActiveAccount() || getCachedMsalAccount();
+      if (account) {
+        setActiveMsalAccount(account);
+        return account;
+      }
+
+      sessionStorage.setItem(LANDING_STATE_KEY, "true");
+      await msalClient.loginRedirect({
+        scopes: ENTRA_SCOPES,
+        redirectStartPage: window.location.origin + "/"
+      });
+      return null;
+    }
+
+    function scrollToBottom() {
+      area.scrollTop = area.scrollHeight;
+    }
+
+    function jumpToChatEnd() {
+      keepResponseEndInView = true;
+      const previousBehavior = area.style.scrollBehavior;
+      area.style.scrollBehavior = "auto";
+      moreChatButton.classList.remove("visible");
+      area.scrollTop = area.scrollHeight;
+      requestAnimationFrame(() => {
+        area.scrollTop = area.scrollHeight;
+        requestAnimationFrame(() => {
+          area.scrollTop = area.scrollHeight;
+          area.style.scrollBehavior = previousBehavior;
+          updateMoreChatButton();
+        });
+      });
+      window.setTimeout(() => {
+        area.scrollTop = area.scrollHeight;
+        updateMoreChatButton();
+      }, 80);
+    }
+
+    function scrollToResponseStart(response) {
+      area.scrollTo({
+        top: Math.max(0, response.offsetTop - 58),
+        behavior: "smooth"
+      });
+    }
+
+    function scrollToResponseEnd(response, behavior = "auto") {
+      area.scrollTo({
+        top: Math.max(0, response.offsetTop + response.offsetHeight - area.clientHeight + 34),
+        behavior
+      });
+    }
+
+    function keepActiveResponseEndVisible() {
+      if (keepResponseEndInView && activeResponse) {
+        scrollToBottom();
+      }
+    }
+
+    function updateMoreChatButton() {
+      if (!activeResponse || stream.querySelector(".welcome-panel")) {
+        moreChatButton.classList.remove("visible");
+        return;
+      }
+      const bottomGap = area.scrollHeight - area.scrollTop - area.clientHeight;
+      moreChatButton.classList.toggle("visible", bottomGap > 8);
+    }
+
+    function handleChatScroll() {
+      const bottomGap = area.scrollHeight - area.scrollTop - area.clientHeight;
+      keepResponseEndInView = bottomGap <= 12;
+      updateMoreChatButton();
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function formatMessageTime(value) {
+      const date = value ? new Date(value) : new Date();
+      if (Number.isNaN(date.getTime())) return "";
+      return new Intl.DateTimeFormat(undefined, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit"
+      }).format(date);
+    }
+
+    function formatThreadTime(value) {
+      const date = value ? new Date(value) : null;
+      if (!date || Number.isNaN(date.getTime())) return "";
+      const today = new Date();
+      const sameDay = date.toDateString() === today.toDateString();
+      return new Intl.DateTimeFormat(undefined, sameDay
+        ? { hour: "numeric", minute: "2-digit" }
+        : { month: "short", day: "numeric" }
+      ).format(date);
+    }
+
+    function threadTitleFromText(text) {
+      const cleaned = String(text || "New chat").replace(/\s+/g, " ").trim();
+      return cleaned.length > 44 ? cleaned.slice(0, 41).trim() + "..." : cleaned || "New chat";
+    }
+
+    function renderUserMessage(text) {
+      const value = String(text || "").trim();
+      if (!value) return "";
+      const looksStructured = /(^|\n)\s*([-*]|\d+\.|#{1,3}\s|\|)/.test(value) || value.includes("```");
+      if (looksStructured) return renderMarkdown(value);
+      return value
+        .split(/\n{2,}/)
+        .map(block => `<p>${renderInlineMarkdown(block.trim()).replace(/\n/g, "<br>")}</p>`)
+        .join("");
+    }
+
+    function resizeInput() {
+      input.style.height = "42px";
+      input.style.height = Math.min(input.scrollHeight, 168) + "px";
+    }
+
+    function saveChatState() {
+      const state = {
+        threadId,
+        messages: chatMessages.slice(-80)
+      };
+      localStorage.setItem(CHAT_STATE_KEY, JSON.stringify(state));
+    }
+
+    async function refreshThreadList() {
+      const email = currentUserEmail();
+      if (!email || !threadList) return;
+      let threads = [];
+      try {
+        const response = await fetch(`/chat/threads?user_email=${encodeURIComponent(email)}`);
+        const data = await response.json();
+        threads = Array.isArray(data.threads) ? data.threads : [];
+      } catch (error) {
+        console.warn("Could not load chat threads", error);
+      }
+      cachedThreads = threads;
+      renderThreadList();
+    }
+
+    function renderThreadList(threads = cachedThreads) {
+      if (!threadList) return;
+      const query = (threadSearchInput?.value || "").trim().toLowerCase();
+      const visibleThreads = query
+        ? threads.filter(item => {
+            const haystack = `${item.title || ""} ${item.latest_user_request || ""}`.toLowerCase();
+            return haystack.includes(query);
+          })
+        : threads;
+      threadList.innerHTML = "";
+      if (!visibleThreads.length) {
+        const empty = document.createElement("div");
+        empty.className = "thread-empty";
+        empty.textContent = query ? "No matching chats." : "No saved chats yet.";
+        threadList.appendChild(empty);
+        return;
+      }
+      for (const item of visibleThreads) {
+        const row = document.createElement("div");
+        row.className = "thread-row";
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "thread-item";
+        button.classList.toggle("active", item.thread_id === threadId);
+        button.dataset.threadId = item.thread_id;
+        const title = item.title || threadTitleFromText(item.latest_user_request);
+        button.innerHTML = `
+          <span class="thread-title-text">${escapeHtml(title)}</span>
+          <span class="thread-meta">${escapeHtml(formatThreadTime(item.updated_at))}</span>
+        `;
+        button.addEventListener("click", () => loadSavedThread(item.thread_id));
+
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.className = "thread-edit";
+        editButton.setAttribute("aria-label", `Rename ${title}`);
+        editButton.setAttribute("title", "Rename chat");
+        editButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 16.2-.7 3.5 3.5-.7L18.7 8.1l-2.8-2.8L5 16.2Zm12.3-12.3 2.8 2.8 1-1a2 2 0 0 0 0-2.8 2 2 0 0 0-2.8 0l-1 1Z" fill="currentColor"/></svg>';
+        editButton.addEventListener("click", event => {
+          event.stopPropagation();
+          beginThreadRename(row, item, title);
+        });
+
+        row.appendChild(button);
+        row.appendChild(editButton);
+        threadList.appendChild(row);
+      }
+    }
+
+    function beginThreadRename(row, item, currentTitle) {
+      if (!row || row.classList.contains("editing")) return;
+      row.classList.add("editing");
+
+      const input = document.createElement("input");
+      input.className = "thread-rename-input";
+      input.type = "text";
+      input.value = currentTitle || "";
+      input.maxLength = 56;
+      input.spellcheck = false;
+      input.setAttribute("aria-label", "Rename chat");
+      row.appendChild(input);
+
+      let finished = false;
+      const finish = async (save) => {
+        if (finished) return;
+        finished = true;
+        const cleaned = input.value.replace(/\s+/g, " ").trim();
+        row.classList.remove("editing");
+        input.remove();
+        if (!save || !cleaned || cleaned === currentTitle) return;
+        await saveThreadTitle(item, cleaned);
+      };
+
+      input.addEventListener("keydown", event => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          finish(true);
+        }
+        if (event.key === "Escape") {
+          event.preventDefault();
+          finish(false);
+        }
+      });
+      input.addEventListener("blur", () => finish(true));
+
+      requestAnimationFrame(() => {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      });
+    }
+
+    async function saveThreadTitle(item, cleaned) {
+      const email = currentUserEmail();
+      if (!email) return;
+      try {
+        const response = await fetch(`/chat/threads/${encodeURIComponent(item.thread_id)}/title`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_email: email, title: cleaned })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Rename failed.");
+        item.title = data.title || cleaned;
+        item.is_custom_title = true;
+        renderThreadList();
+      } catch (error) {
+        console.warn("Could not rename chat", error);
+      }
+    }
+
+    async function loadSavedThread(savedThreadId) {
+      if (!savedThreadId || requestPending) return;
+      const email = currentUserEmail();
+      if (!email) return;
+      try {
+        const response = await fetch(`/chat/history/${encodeURIComponent(savedThreadId)}?user_email=${encodeURIComponent(email)}`);
+        const data = await response.json();
+        const turns = Array.isArray(data.turns) ? data.turns : [];
+        threadId = savedThreadId;
+        chatMessages = [];
+        activeResponse = null;
+        welcomeStarted = false;
+        stream.innerHTML = "";
+        moreChatButton.classList.remove("visible");
+        for (const turn of turns) {
+          const requestTime = turn.request_timestamp || turn.created_at;
+          const responseTime = turn.response_timestamp || turn.created_at;
+          addMessage("user", turn.user_request || "", null, null, { timestamp: requestTime });
+          rememberMessage("user", turn.user_request || "", null, null, null, { timestamp: requestTime, skipSave: true });
+          if (turn.agent_response || turn.error_message || turn.query_result_summary) {
+            const responseText = turn.agent_response || turn.error_message || turn.query_result_summary || "";
+            addMessage("agent", responseText, turn.image_base64 || null, turn.download_info || null, {
+              chart: turn.chart || null,
+              interactionId: turn.id || null,
+              userQuestion: turn.user_request || "",
+              timestamp: responseTime
+            });
+            rememberMessage("agent", responseText, turn.image_base64 || null, turn.download_info || null, turn.chart || null, {
+              interactionId: turn.id || null,
+              userQuestion: turn.user_request || "",
+              timestamp: responseTime,
+              skipSave: true
+            });
+          }
+        }
+        if (!turns.length) addWelcomeMessage();
+        activeResponse = [...stream.querySelectorAll(".msg-wrap.agent")].pop() || null;
+        saveChatState();
+        refreshThreadList();
+        jumpToChatEnd();
+      } catch (error) {
+        console.warn("Could not load saved chat", error);
+      }
+    }
+
+    function restoreChatState() {
+      let state = null;
+      try {
+        state = JSON.parse(localStorage.getItem(CHAT_STATE_KEY) || "null");
+      } catch (error) {
+        localStorage.removeItem(CHAT_STATE_KEY);
+      }
+
+      if (!state || !Array.isArray(state.messages) || !state.messages.length) {
+        return false;
+      }
+
+      threadId = state.threadId || null;
+      chatMessages = state.messages.filter(item => item && item.role && typeof item.text === "string");
+
+      for (const item of chatMessages) {
+        addMessage(item.role, item.text, item.imageBase64, item.downloadInfo, {
+          chart: item.chart || null,
+          interactionId: item.interactionId || null,
+          userQuestion: item.userQuestion || null,
+          timestamp: item.timestamp || null
+        });
+      }
+      activeResponse = [...stream.querySelectorAll(".msg-wrap.agent")].pop() || null;
+      jumpToChatEnd();
+      return true;
+    }
+
+    function rememberMessage(role, text, imageBase64, downloadInfo, chart, meta = {}) {
+      chatMessages.push({
+        role,
+        text: text || "",
+        imageBase64: imageBase64 || null,
+        downloadInfo: downloadInfo || null,
+        chart: chart || null,
+        interactionId: meta.interactionId || null,
+        userQuestion: meta.userQuestion || null,
+        timestamp: meta.timestamp || new Date().toISOString()
+      });
+      if (!meta.skipSave) saveChatState();
+    }
+
+    function previousUserQuestion(messages) {
+      for (let index = messages.length - 1; index >= 0; index -= 1) {
+        if (messages[index].role === "user") return messages[index].text || "";
+      }
+      return "";
+    }
+
+    function clearWelcomePanel() {
+      const panel = stream.querySelector(".welcome-panel");
+      if (panel) panel.remove();
+    }
+
+    function startNewChat() {
+      stopActiveRequest(true);
+      setSendButtonMode("send");
+      threadId = null;
+      chatMessages = [];
+      activeResponse = null;
+      activeStopRequested = false;
+      keepResponseEndInView = false;
+      welcomeStarted = false;
+      localStorage.removeItem(CHAT_STATE_KEY);
+      stream.innerHTML = "";
+      moreChatButton.classList.remove("visible");
+      addWelcomeMessage();
+      input.value = "";
+      input.disabled = false;
+      button.disabled = false;
+      resizeInput();
+      refreshThreadList();
+      input.focus();
+    }
+
+    async function signOut() {
+      stopActiveRequest(true);
+      setSendButtonMode("send");
+      const account = msalClient.getActiveAccount() || getCachedMsalAccount();
+      quotaAdminState = { isAdmin: false, selectedUser: null, detail: null };
+      if (manageUsersButton) manageUsersButton.hidden = true;
+      setProfileMenuOpen(false);
+      threadId = null;
+      chatMessages = [];
+      activeResponse = null;
+      keepResponseEndInView = false;
+      welcomeStarted = false;
+      localStorage.removeItem(CHAT_STATE_KEY);
+      localStorage.removeItem("fabric-agent-active-account-id");
+      sessionStorage.removeItem(LANDING_STATE_KEY);
+      stream.innerHTML = "";
+      quotaAdminModal?.classList.remove("visible");
+      document.body.classList.remove("quota-admin-active");
+      moreChatButton.classList.remove("visible");
+      input.value = "";
+      resizeInput();
+      document.body.classList.remove("chat-active");
+      if (account) {
+        await msalClient.logoutRedirect({
+          account,
+          postLogoutRedirectUri: window.location.origin + "/"
+        });
+      }
+    }
+
+    async function enterChat() {
+      const account = await ensureSignedIn();
+      if (!account) return;
+      document.body.classList.add("chat-active");
+      sessionStorage.setItem(LANDING_STATE_KEY, "true");
+      updateProfileMenu();
+      refreshAdminStatus();
+      if (!restoreChatState()) {
+        addWelcomeMessage();
+      }
+      refreshThreadList();
+      requestAnimationFrame(() => {
+        input.focus();
+        updateMoreChatButton();
+      });
+    }
+
+    function isMarkdownTableSeparator(line) {
+      const cells = line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|");
+      return cells.length > 1 && cells.every(cell => /^:?-{3,}:?$/.test(cell.trim()));
+    }
+
+    function splitTableRow(line) {
+      return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cell.trim());
+    }
+
+    function normalizeMarkdownText(text) {
+      return sanitizeAssistantText(text)
+        .replace(/\s+-\s+(?=(\*\*|[A-Z][A-Za-z0-9 ]{1,40}:))/g, "\n- ")
+        .replace(/\s+(\d+\.)\s+(?=(\*\*|[A-Z][A-Za-z0-9 ]{1,40}:))/g, "\n$1 ");
+    }
+
+    function sanitizeAssistantText(text) {
+      return String(text || "")
+        .split(/\r?\n/)
+        .filter(line => {
+          const trimmed = line.trim();
+          if (!trimmed) return true;
+          if (/^!\[[^\]]*]\(\s*attachment:[^)]+\)\s*$/i.test(trimmed)) return false;
+          if (/^!\[[^\]]*]\(\s*https?:\/\/[^)]+\.(png|jpg|jpeg|gif|webp)(\?[^)]*)?\)\s*$/i.test(trimmed)) return false;
+          if (/^\[[^\]]+]\(\s*attachment:[^)]+\)\s*$/i.test(trimmed)) return false;
+          if (/^attachment:[^\s]+$/i.test(trimmed)) return false;
+          if (/^https?:\/\/\S+\.(png|jpg|jpeg|gif|webp)(\?\S*)?$/i.test(trimmed)) return false;
+          return true;
+        })
+        .join("\n")
+        .replace(/!\[[^\]]*]\(\s*attachment:[^)]+\)/gi, "")
+        .replace(/!\[[^\]]*]\(\s*https?:\/\/[^)]+\.(png|jpg|jpeg|gif|webp)(\?[^)]*)?\)/gi, "")
+        .replace(/\s+\[[^\]]+]\(\s*https?:\/\/[^)]+\.(png|jpg|jpeg|gif|webp)(\?[^)]*)?\)/gi, "")
+        .replace(/\[[^\]]+]\(\s*attachment:[^)]+\)/gi, "")
+        .replace(/(^|\n)\s*https?:\/\/\S+\.(png|jpg|jpeg|gif|webp)(\?\S*)?\s*(?=\n|$)/gi, "$1")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    }
+
+    function renderInlineMarkdown(text) {
+      return escapeHtml(text)
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+    }
+
+    function renderMarkdown(text) {
+      const lines = normalizeMarkdownText(text).split(/\r?\n/);
+      const parts = [];
+      let paragraph = [];
+      let list = null;
+
+      function flushParagraph() {
+        if (!paragraph.length) return;
+        parts.push("<p>" + renderInlineMarkdown(paragraph.join(" ")) + "</p>");
+        paragraph = [];
+      }
+
+      function flushList() {
+        if (!list) return;
+        const tag = list.ordered ? "ol" : "ul";
+        const items = list.items.map(item => `<li>${renderInlineMarkdown(item)}</li>`).join("");
+        parts.push(`<${tag}>${items}</${tag}>`);
+        list = null;
+      }
+
+      for (let i = 0; i < lines.length; i += 1) {
+        const line = lines[i];
+        const next = lines[i + 1] || "";
+        const trimmed = line.trim();
+
+        if (line.includes("|") && isMarkdownTableSeparator(next)) {
+          flushParagraph();
+          flushList();
+          const headers = splitTableRow(line);
+          i += 2;
+          const rows = [];
+          while (i < lines.length && lines[i].includes("|") && lines[i].trim()) {
+            rows.push(splitTableRow(lines[i]));
+            i += 1;
+          }
+          i -= 1;
+
+          const head = headers.map(header => `<th>${renderInlineMarkdown(formatDisplayLabel(header))}</th>`).join("");
+          const body = rows.map(row => {
+            const cells = headers.map((_, index) => `<td>${renderInlineMarkdown(row[index] || "")}</td>`).join("");
+            return `<tr>${cells}</tr>`;
+          }).join("");
+
+          parts.push(
+            `<div class="table-scroll"><table class="data-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
+          );
+          continue;
+        }
+
+        if (!trimmed) {
+          flushParagraph();
+          flushList();
+          continue;
+        }
+
+        const heading = trimmed.match(/^#{1,3}\s+(.+)$/);
+        if (heading) {
+          flushParagraph();
+          flushList();
+          parts.push(`<h3>${renderInlineMarkdown(heading[1])}</h3>`);
+          continue;
+        }
+
+        const unordered = trimmed.match(/^[-*]\s+(.+)$/);
+        if (unordered) {
+          flushParagraph();
+          if (!list || list.ordered) flushList();
+          if (!list) list = { ordered: false, items: [] };
+          list.items.push(unordered[1]);
+          continue;
+        }
+
+        const ordered = trimmed.match(/^\d+\.\s+(.+)$/);
+        if (ordered) {
+          flushParagraph();
+          if (!list || !list.ordered) flushList();
+          if (!list) list = { ordered: true, items: [] };
+          list.items.push(ordered[1]);
+          continue;
+        }
+
+        flushList();
+        paragraph.push(trimmed);
+      }
+
+      flushParagraph();
+      flushList();
+      return parts.join("");
+    }
+
+    function parseResponseBlocks(text) {
+      const lines = normalizeMarkdownText(text).split(/\r?\n/);
+      const blocks = [];
+      let paragraph = [];
+
+      function flushParagraph() {
+        const value = paragraph.join("\n").trim();
+        if (value) blocks.push({ type: "markdown", value, html: renderMarkdown(value) });
+        paragraph = [];
+      }
+
+      for (let i = 0; i < lines.length; i += 1) {
+        const line = lines[i];
+        const next = lines[i + 1] || "";
+
+        if (line.includes("|") && isMarkdownTableSeparator(next)) {
+          flushParagraph();
+          const tableLines = [line, next];
+          i += 2;
+          while (i < lines.length && lines[i].includes("|") && lines[i].trim()) {
+            tableLines.push(lines[i]);
+            i += 1;
+          }
+          i -= 1;
+          blocks.push({ type: "table", html: renderTable(tableLines) });
+          continue;
+        }
+
+        if (!line.trim()) {
+          flushParagraph();
+          continue;
+        }
+
+        paragraph.push(line.trim());
+      }
+
+      flushParagraph();
+      return blocks;
+    }
+
+    function renderTable(lines) {
+      const headers = splitTableRow(lines[0]);
+      const rows = lines.slice(2).filter(line => line.trim()).map(splitTableRow);
+      const head = headers.map(header => `<th>${renderInlineMarkdown(formatDisplayLabel(header))}</th>`).join("");
+      const body = rows.map(row => {
+        const cells = headers.map((_, index) => `<td>${renderInlineMarkdown(row[index] || "")}</td>`).join("");
+        return `<tr>${cells}</tr>`;
+      }).join("");
+      return `<div class="table-scroll"><table class="data-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+    }
+
+    function formatDisplayLabel(value) {
+      const raw = String(value || "").trim();
+      const normalized = raw.toLowerCase().replace(/\s+/g, "_");
+      const labels = {
+        sales_net_amount: "Net Sales Amount",
+        net_sales_amount: "Net Sales Amount",
+        net_sales: "Net Sales",
+        item_name: "Item Name",
+        item_description: "Item Description",
+        item_id: "Item ID",
+        invoice_year: "Year",
+        customer_state: "State",
+        state: "State"
+      };
+      if (labels[normalized]) return labels[normalized];
+      return raw
+        .replace(/[_-]+/g, " ")
+        .split(/\s+/)
+        .filter(Boolean)
+        .map(word => {
+          const lower = word.toLowerCase();
+          if (["id", "sku", "upc", "ytd", "mtd"].includes(lower)) return lower.toUpperCase();
+          return lower.charAt(0).toUpperCase() + lower.slice(1);
+        })
+        .join(" ");
+    }
+
+    function plotFilename(chart) {
+      const title = chart && chart.layout && chart.layout.title;
+      const raw = typeof title === "string" ? title : title && title.text ? title.text : "fabric-chart";
+      return raw.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "fabric-chart";
+    }
+
+    function downloadChart(chart, targetId) {
+      if (!window.Plotly || !chart) return;
+      Plotly.downloadImage(targetId, {
+        format: "png",
+        filename: plotFilename(chart),
+        width: 1800,
+        height: 1050,
+        scale: 2
+      });
+    }
+
+    function closeDownloadMenus(exceptMenu = null) {
+      document.querySelectorAll(".download-menu.open").forEach(menu => {
+        if (menu !== exceptMenu) menu.classList.remove("open");
+      });
+    }
+
+    function toggleDownloadMenu(menu) {
+      if (!menu) return;
+      const shouldOpen = !menu.classList.contains("open");
+      closeDownloadMenus(menu);
+      menu.classList.toggle("open", shouldOpen);
+    }
+
+    function setDownloadBusy(button, busy) {
+      if (!button) return;
+      button.classList.toggle("busy", busy);
+      button.disabled = busy;
+      button.title = busy ? "Preparing download" : "Download";
+      button.setAttribute("aria-label", busy ? "Preparing download" : "Download");
+    }
+
+    function csvEscape(value) {
+      const text = value == null ? "" : String(value);
+      return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    }
+
+    function decodePlotlyArray(value) {
+      if (Array.isArray(value)) return value;
+      if (!value || typeof value !== "object" || !value.bdata || !value.dtype) return [];
+
+      const dtype = String(value.dtype).toLowerCase();
+      const typeMap = {
+        f8: ["getFloat64", 8],
+        f4: ["getFloat32", 4],
+        i4: ["getInt32", 4],
+        i2: ["getInt16", 2],
+        i1: ["getInt8", 1],
+        u4: ["getUint32", 4],
+        u2: ["getUint16", 2],
+        u1: ["getUint8", 1]
+      };
+      const spec = typeMap[dtype];
+      if (!spec) return [];
+
+      const binary = atob(value.bdata);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) {
+        bytes[index] = binary.charCodeAt(index);
+      }
+
+      const [getter, size] = spec;
+      const view = new DataView(bytes.buffer);
+      const count = Math.floor(bytes.byteLength / size);
+      const values = [];
+      for (let index = 0; index < count; index += 1) {
+        values.push(view[getter](index * size, true));
+      }
+      return values;
+    }
+
+    function chartDataRows(chart) {
+      const rows = [["Category", "Series", "Value"]];
+      (chart.data || []).forEach(trace => {
+        const name = trace.name || trace.legendgroup || "";
+        const categories = decodePlotlyArray(trace.x || trace.labels || []);
+        const values = decodePlotlyArray(trace.y || trace.values || []);
+        const length = Math.max(categories.length, values.length);
+        for (let index = 0; index < length; index += 1) {
+          rows.push([categories[index] ?? "", name, values[index] ?? ""]);
+        }
+      });
+      return rows;
+    }
+
+    function downloadCsv(chart, triggerButton = null) {
+      if (!chart) return;
+      setDownloadBusy(triggerButton, true);
+      try {
+        const rows = chartDataRows(chart);
+        if (rows.length === 1) return;
+
+        const csv = "\ufeff" + rows.map(row => row.map(csvEscape).join(",")).join("\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${plotFilename(chart)}-data.csv`;
+        link.style.display = "none";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 500);
+      } finally {
+        window.setTimeout(() => setDownloadBusy(triggerButton, false), 450);
+      }
+    }
+
+    function axisRange(axis) {
+      if (!axis || axis.type === "category") return null;
+      const range = axis.range || axis._rangeInitial;
+      if (!range || range.length !== 2) return null;
+      const first = Number(range[0]);
+      const second = Number(range[1]);
+      if (Number.isFinite(first) && Number.isFinite(second)) return [first, second];
+      const firstDate = Date.parse(range[0]);
+      const secondDate = Date.parse(range[1]);
+      if (Number.isFinite(firstDate) && Number.isFinite(secondDate)) return [firstDate, secondDate, true];
+      return null;
+    }
+
+    function zoomRange(range, factor) {
+      const [start, end, isDate] = range;
+      const center = (start + end) / 2;
+      const halfSpan = ((end - start) * factor) / 2;
+      const next = [center - halfSpan, center + halfSpan];
+      return isDate ? next.map(value => new Date(value).toISOString()) : next;
+    }
+
+    function zoomPlot(plot, factor) {
+      if (!window.Plotly || !plot || !plot._fullLayout) return;
+      const update = {};
+      const xRange = axisRange(plot._fullLayout.xaxis);
+      const yRange = axisRange(plot._fullLayout.yaxis);
+      if (xRange) update["xaxis.range"] = zoomRange(xRange, factor);
+      if (yRange) update["yaxis.range"] = zoomRange(yRange, factor);
+      if (Object.keys(update).length) Plotly.relayout(plot, update);
+    }
+
+    function resetPlot(plot) {
+      if (!window.Plotly || !plot) return;
+      Plotly.relayout(plot, {
+        "xaxis.autorange": true,
+        "yaxis.autorange": true
+      });
+    }
+
+    function chartToolbarMarkup(includeExpand = true) {
+      return `
+        <div class="chart-toolbar-group">
+          <button class="icon-btn" type="button" data-chart-action="zoom-in" aria-label="Zoom in" title="Zoom in">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.17 10.44l4.45 4.44-1.41 1.42-4.45-4.45A6.5 6.5 0 1 1 10.5 4Zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Zm1 2v1.5H13v2h-1.5V13h-2v-1.5H8v-2h1.5V8h2Z" fill="currentColor"/></svg>
+          </button>
+          <button class="icon-btn" type="button" data-chart-action="zoom-out" aria-label="Zoom out" title="Zoom out">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.17 10.44l4.45 4.44-1.41 1.42-4.45-4.45A6.5 6.5 0 1 1 10.5 4Zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM8 9.5h5v2H8v-2Z" fill="currentColor"/></svg>
+          </button>
+          <button class="icon-btn" type="button" data-chart-action="reset" aria-label="Reset view" title="Reset view">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a7 7 0 1 1-6.32 4H3l4-4 4 4H7.9A5 5 0 1 0 12 7V5Z" fill="currentColor"/></svg>
+          </button>
+        </div>
+        <div class="chart-toolbar-group">
+          <div class="download-menu-wrap">
+            <button class="icon-btn" type="button" data-chart-action="download-menu" aria-label="Download" title="Download">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.2l3.7-3.7 1.4 1.4-6.1 6.1-6.1-6.1 1.4-1.4 3.7 3.7V3h2Zm-7 16h14v2H5v-2Z" fill="currentColor"/></svg>
+            </button>
+            <div class="download-menu" role="menu" aria-label="Download options">
+              <button type="button" data-chart-action="download-image" role="menuitem">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5V5Zm2 2v7.6l2.7-2.7 2.3 2.3 3.3-4.2L17 12.2V7H7Zm0 10h10v-1.5l-1.8-2.3-3 3.8-2.5-2.5L7 17Zm2.5-8.8a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6Z" fill="currentColor"/></svg>
+                Chart Image
+              </button>
+              <button type="button" data-chart-action="download-data" role="menuitem">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5V3Zm9 2.5V8h2.5L14 5.5ZM7 11h10v2H7v-2Zm0 4h10v2H7v-2Z" fill="currentColor"/></svg>
+                Chart Data
+              </button>
+            </div>
+          </div>
+          ${includeExpand ? `
+            <button class="icon-btn chart-expand" type="button" data-chart-action="expand" aria-label="Expand chart" title="Expand">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h6v2H9.4l3.3 3.3-1.4 1.4L8 8.4V11H6V5Zm12 14h-6v-2h2.6l-3.3-3.3 1.4-1.4 3.3 3.3V13h2v6Z" fill="currentColor"/></svg>
+            </button>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    function openChartModal(chart) {
+      if (!window.Plotly || !chart) return;
+      activeModalChart = chart;
+      chartModal.classList.add("visible");
+      modalPlot.innerHTML = "";
+      Plotly.newPlot(modalPlot, chart.data || [], chart.layout || {}, {
+        responsive: true,
+        displaylogo: false,
+        displayModeBar: false,
+        staticPlot: false,
+        scrollZoom: false
+      });
+      requestAnimationFrame(() => Plotly.Plots.resize(modalPlot));
+    }
+
+    function closeChartModal() {
+      chartModal.classList.remove("visible");
+      if (window.Plotly) Plotly.purge(modalPlot);
+      modalPlot.innerHTML = "";
+      activeModalChart = null;
+    }
+
+    function setFeedbackControlsEnabled(enabled) {
+      feedbackNote.disabled = !enabled;
+      feedbackCancelButton.disabled = !enabled;
+      feedbackSubmitButton.disabled = !enabled;
+    }
+
+    function showFeedbackStatus(message, isError = false, autoClose = true) {
+      feedbackStatus.textContent = message;
+      feedbackStatus.classList.add("visible");
+      feedbackStatus.classList.toggle("error", isError);
+      if (feedbackDismissTimer) window.clearTimeout(feedbackDismissTimer);
+      if (autoClose) {
+        feedbackDismissTimer = window.setTimeout(closeFeedbackModal, isError ? 1800 : 1250);
+      }
+    }
+
+    function openFeedbackModal(context) {
+      activeFeedbackContext = context;
+      feedbackNote.value = "";
+      feedbackStatus.textContent = "";
+      feedbackStatus.classList.remove("visible", "error");
+      setFeedbackControlsEnabled(true);
+      feedbackModal.classList.add("visible");
+      requestAnimationFrame(() => feedbackNote.focus());
+    }
+
+    function closeFeedbackModal(statusMessage) {
+      if (feedbackDismissTimer) {
+        window.clearTimeout(feedbackDismissTimer);
+        feedbackDismissTimer = null;
+      }
+      if (statusMessage) {
+        showFeedbackStatus(statusMessage, false, true);
+        return;
+      }
+      feedbackModal.classList.remove("visible");
+      activeFeedbackContext = null;
+      setFeedbackControlsEnabled(true);
+    }
+
+    async function submitFeedbackNote() {
+      const note = feedbackNote.value.trim();
+      if (!activeFeedbackContext) return;
+      if (!note) {
+        showFeedbackStatus("Add a quick note before submitting.", true, false);
+        feedbackNote.focus();
+        return;
+      }
+
+      setFeedbackControlsEnabled(false);
+      showFeedbackStatus("Saving your suggestion...", false, false);
+      try {
+        await sendFeedback(activeFeedbackContext.interactionId, undefined, note);
+        if (activeFeedbackContext.button) activeFeedbackContext.button.classList.add("active");
+        showFeedbackStatus("Suggestion saved. Thank you.", false, true);
+      } catch (error) {
+        setFeedbackControlsEnabled(true);
+        showFeedbackStatus("Could not save that note. Please try again.", true, false);
+      }
+    }
+
+    function renderInteractiveChart(chart) {
+      const id = "chart-" + Math.random().toString(36).slice(2);
+      const wrapper = document.createElement("div");
+      wrapper.className = "chart-card";
+      wrapper.innerHTML = `
+        <div class="chart-toolbar" aria-label="Chart tools">
+          ${chartToolbarMarkup(true)}
+        </div>
+        <div class="plotly-chart" id="${id}"></div>
+      `;
+      const plot = wrapper.querySelector(".plotly-chart");
+      requestAnimationFrame(() => {
+        if (!window.Plotly) {
+          plot.textContent = "Interactive chart library could not be loaded.";
+          return;
+        }
+        Plotly.newPlot(plot, chart.data || [], chart.layout || {}, {
+          responsive: true,
+          displaylogo: false,
+          displayModeBar: false,
+          staticPlot: false,
+          scrollZoom: false
+        });
+      });
+      wrapper.querySelector(".chart-toolbar").addEventListener("click", event => {
+        const button = event.target.closest("[data-chart-action]");
+        if (!button) return;
+        const action = button.dataset.chartAction;
+        if (action === "zoom-in") zoomPlot(plot, 0.65);
+        if (action === "zoom-out") zoomPlot(plot, 1.35);
+        if (action === "reset") resetPlot(plot);
+        if (action === "download-menu") {
+          toggleDownloadMenu(button.parentElement.querySelector(".download-menu"));
+        }
+        if (action === "download-image") {
+          closeDownloadMenus();
+          downloadChart(chart, id);
+        }
+        if (action === "download-data") {
+          closeDownloadMenus();
+          const trigger = button.closest(".download-menu-wrap")?.querySelector("[data-chart-action='download-menu']");
+          downloadCsv(chart, trigger);
+        }
+        if (action === "expand") openChartModal(chart);
+      });
+      return wrapper;
+    }
+
+    function addDownloadButton(bubble, downloadInfo) {
+      if (!downloadInfo) return;
+      const href = downloadInfo.download_url;
+      const filename = downloadInfo.filename || "export.csv";
+      if (href) {
+        const link = document.createElement("a");
+        link.className = "download-link";
+        link.href = href;
+        link.download = filename;
+        link.textContent = "Download CSV";
+        bubble.appendChild(document.createElement("br"));
+        bubble.appendChild(link);
+        return;
+      }
+      if (downloadInfo.message) {
+        const link = document.createElement("a");
+        link.className = "download-link";
+        link.textContent = "Open Fabric workspace";
+        link.href = "https://app.fabric.microsoft.com";
+        link.target = "_blank";
+        link.rel = "noopener";
+        bubble.appendChild(document.createElement("br"));
+        bubble.appendChild(link);
+      }
+    }
+
+    async function copyText(value) {
+      await navigator.clipboard.writeText(value || "");
+    }
+
+    async function sendFeedback(interactionId, wasHelpful, feedbackNote) {
+      if (!interactionId && interactionId !== 0) {
+        throw new Error("This response does not have a Fabric log id yet.");
+      }
+      const response = await fetch("/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          interaction_id: interactionId,
+          was_helpful: wasHelpful,
+          feedback_note: feedbackNote
+        })
+      });
+      let data = {};
+      try {
+        data = await response.json();
+      } catch (error) {
+        data = {};
+      }
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || "Feedback request failed.");
+      }
+      return true;
+    }
+
+    function actionButton(name, label) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `response-action ${name === "dislike" ? "negative" : ""}`;
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      button.innerHTML = actionIconMarkup[name];
+      return button;
+    }
+
+    function renderAlertMarkup(text) {
+      const safeText = escapeHtml(text || "");
+      return `
+        <div class="alert-inline">
+          <span class="alert-inline-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <line x1="12" y1="10" x2="12" y2="16"></line>
+              <circle cx="12" cy="7" r="1"></circle>
+            </svg>
+          </span>
+          <div class="alert-inline-copy">
+            <p>${safeText}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function addResponseActions(wrap, meta) {
+      if (!wrap || wrap.dataset.actionsReady === "true") return;
+      wrap.dataset.actionsReady = "true";
+      const bubble = wrap.querySelector(".bubble.agent");
+      if (!bubble) return;
+
+      const actions = document.createElement("div");
+      actions.className = "response-actions";
+      const copy = actionButton("copy", "Copy response");
+      const share = actionButton("share", "Copy share link");
+      const feedbackEnabled = meta.interactionId !== null && meta.interactionId !== undefined;
+      if (feedbackEnabled) {
+        const like = actionButton("like", "Mark as helpful");
+        const dislike = actionButton("dislike", "Mark as not helpful");
+        const suggest = actionButton("suggest", "Suggest an improvement");
+        actions.append(like, dislike, suggest);
+
+        like.addEventListener("click", async () => {
+          try {
+            await sendFeedback(meta.interactionId, 1, undefined);
+            like.classList.add("active");
+            dislike.classList.remove("active");
+          } catch (error) {
+            console.error("Helpful feedback failed", error);
+          }
+        });
+        dislike.addEventListener("click", async () => {
+          try {
+            await sendFeedback(meta.interactionId, 0, undefined);
+            dislike.classList.add("active");
+            like.classList.remove("active");
+          } catch (error) {
+            console.error("Helpful feedback failed", error);
+          }
+        });
+        suggest.addEventListener("click", async () => {
+          openFeedbackModal({
+            interactionId: meta.interactionId || null,
+            button: suggest
+          });
+        });
+      }
+      actions.append(copy, share);
+      wrap.appendChild(actions);
+      copy.addEventListener("click", async () => {
+        await copyText(meta.text || bubble.innerText || "");
+        copy.classList.add("active");
+        window.setTimeout(() => copy.classList.remove("active"), 1200);
+      });
+      share.addEventListener("click", async () => {
+        const response = await fetch("/share", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            thread_id: threadId,
+            user_id: currentUserId(),
+            user_question: meta.userQuestion || previousUserQuestion(chatMessages),
+            agent_response: meta.text || "",
+            image_base64: meta.imageBase64 || null,
+            chart: meta.chart || null,
+            download_info: meta.downloadInfo || null,
+            interaction_id: meta.interactionId || null
+          })
+        });
+        const data = await response.json();
+        if (!response.ok || !data.url) return;
+        await copyText(data.url);
+        share.classList.add("active");
+        window.setTimeout(() => share.classList.remove("active"), 1200);
+      });
+      keepActiveResponseEndVisible();
+      updateMoreChatButton();
+    }
+
+    function addMessage(role, text, imageBase64, downloadInfo, options = {}) {
+      const wrap = document.createElement("div");
+      wrap.className = "msg-wrap " + role;
+
+      if (role === "agent") {
+        const mark = document.createElement("div");
+        mark.className = "agent-mark";
+        wrap.appendChild(mark);
+      }
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble " + role;
+      if (role === "agent") {
+        if (options.alertType === "quota") {
+          bubble.classList.add("quota-alert");
+          bubble.innerHTML = renderAlertMarkup(text || "");
+        } else {
+          bubble.innerHTML = renderMarkdown(text || "");
+        }
+      } else {
+        bubble.innerHTML = renderUserMessage(text || "");
+      }
+      wrap.appendChild(bubble);
+
+      if (!options.hideTimestamp) {
+        const time = document.createElement("div");
+        time.className = "message-time";
+        time.textContent = formatMessageTime(options.timestamp || new Date().toISOString());
+        wrap.appendChild(time);
+      }
+
+      if (role === "user") {
+        const avatar = document.createElement("div");
+        avatar.className = "user-avatar";
+        applyUserAvatar(avatar);
+        wrap.appendChild(avatar);
+      }
+
+      if (imageBase64 && !options.chart) {
+        const img = document.createElement("img");
+        img.src = "data:image/png;base64," + imageBase64;
+        bubble.appendChild(img);
+      }
+
+      if (options.chart) {
+        bubble.appendChild(renderInteractiveChart(options.chart));
+      }
+
+      addDownloadButton(bubble, downloadInfo);
+      if (role === "agent" && !options.deferActions) {
+        addResponseActions(wrap, {
+          text: text || "",
+          imageBase64: imageBase64 || null,
+          chart: options.chart || null,
+          downloadInfo: downloadInfo || null,
+          interactionId: options.interactionId || null,
+          userQuestion: options.userQuestion || previousUserQuestion(chatMessages)
+        });
+      }
+
+      stream.appendChild(wrap);
+      if (options.focusStart) {
+        activeResponse = wrap;
+        keepResponseEndInView = false;
+        scrollToResponseStart(wrap);
+        requestAnimationFrame(updateMoreChatButton);
+      } else {
+        scrollToBottom();
+      }
+      return wrap;
+    }
+
+    function addThinking() {
+      const wrap = document.createElement("div");
+      wrap.className = "msg-wrap agent";
+
+      const mark = document.createElement("div");
+      mark.className = "agent-mark";
+      wrap.appendChild(mark);
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble thinking";
+      bubble.innerHTML = '<span class="thinking-text">Thinking</span><span class="dots"><span></span><span></span><span></span></span>';
+      wrap.appendChild(bubble);
+
+      stream.appendChild(wrap);
+      scrollToBottom();
+      return wrap;
+    }
+
+    function wait(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    async function typeParagraph(bubble, text) {
+      const paragraph = document.createElement("p");
+      const caret = document.createElement("span");
+      caret.className = "typing-caret";
+      bubble.appendChild(paragraph);
+      paragraph.appendChild(caret);
+
+      let rendered = "";
+      const delay = text.length > 700 ? 1 : 3;
+      for (const char of text) {
+        rendered += char;
+        paragraph.innerHTML = renderInlineMarkdown(rendered);
+        paragraph.appendChild(caret);
+        keepActiveResponseEndVisible();
+        updateMoreChatButton();
+        await wait(delay);
+      }
+      caret.remove();
+    }
+
+    async function revealAsset(bubble, contentBuilder) {
+      const stage = document.createElement("div");
+      stage.className = "asset-stage loading";
+      bubble.appendChild(stage);
+      keepActiveResponseEndVisible();
+      updateMoreChatButton();
+      await wait(850);
+      stage.className = "asset-stage reveal";
+      stage.innerHTML = contentBuilder();
+      keepActiveResponseEndVisible();
+      updateMoreChatButton();
+    }
+
+    async function typeMarkdownBlock(bubble, text) {
+      const stage = document.createElement("div");
+      stage.className = "rich-block";
+      bubble.appendChild(stage);
+
+      let rendered = "";
+      const normalized = normalizeMarkdownText(text);
+      const delay = normalized.length > 900 ? 1 : 3;
+      for (const char of normalized) {
+        rendered += char;
+        stage.innerHTML = renderMarkdown(rendered);
+        keepActiveResponseEndVisible();
+        updateMoreChatButton();
+        await wait(delay);
+      }
+    }
+
+    function startLiveTrace(thinkingWrap) {
+      const text = thinkingWrap.querySelector(".thinking-text");
+      if (!text) return () => {};
+
+      const steps = [
+        "Reading your question",
+        "Understanding what you need",
+        "Choosing the right data path",
+        "Checking available Fabric context",
+        "Working with the agent",
+        "Preparing the response"
+      ];
+      let index = 0;
+      text.textContent = steps[index];
+
+      const timer = window.setInterval(() => {
+        index = Math.min(index + 1, steps.length - 1);
+        text.textContent = steps[index];
+      }, 1200);
+
+      return () => window.clearInterval(timer);
+    }
+
+    function updateThinkingTrace(thinkingWrap, trace) {
+      const text = thinkingWrap.querySelector(".thinking-text");
+      if (!text || !Array.isArray(trace) || !trace.length) return;
+      text.textContent = trace[trace.length - 1].replace(/\.$/, "");
+    }
+
+    async function sendChatRequest(message, thinking) {
+      const startResponse = await fetch("/chat/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: activeRequestController.signal,
+        body: JSON.stringify({
+          message,
+          thread_id: threadId,
+          user_id: currentUserId(),
+          user_label: currentUserLabel(),
+          display_name: currentDisplayName(),
+          user_email: currentUserEmail()
+        })
+      });
+      const startData = await startResponse.json();
+      if (!startResponse.ok || !startData.request_id) {
+        throw new Error(startData.error || "Could not start chat request.");
+      }
+      activeChatRequestId = startData.request_id;
+
+      updateThinkingTrace(thinking, startData.trace);
+
+      while (true) {
+        await wait(850);
+        const statusResponse = await fetch(`/chat/status/${encodeURIComponent(startData.request_id)}`, {
+          method: "GET",
+          signal: activeRequestController.signal
+        });
+        const statusData = await statusResponse.json();
+        updateThinkingTrace(thinking, statusData.trace);
+
+        if (!statusResponse.ok) {
+          throw new Error(statusData.error || "Could not read chat request status.");
+        }
+        if (statusData.done) {
+          return statusData.payload || {};
+        }
+      }
+    }
+
+    async function addAgentMessageProgressively(text, imageBase64, downloadInfo, chart, meta = {}) {
+      const wrap = addMessage("agent", "", null, null, {
+        focusStart: true,
+        deferActions: true,
+        timestamp: meta.timestamp || null,
+        alertType: meta.alertType || null
+      });
+      const bubble = wrap.querySelector(".bubble");
+      if (meta.alertType === "quota") {
+        bubble.classList.add("quota-alert");
+        bubble.innerHTML = renderAlertMarkup(text || "");
+        addResponseActions(wrap, {
+          text: text || "",
+          imageBase64: imageBase64 || null,
+          chart: chart || null,
+          downloadInfo: downloadInfo || null,
+          interactionId: meta.interactionId || null,
+          userQuestion: meta.userQuestion || previousUserQuestion(chatMessages)
+        });
+        return wrap;
+      }
+      const blocks = parseResponseBlocks(text || "");
+
+      for (const block of blocks) {
+        if (block.type === "text") {
+          await typeParagraph(bubble, block.value);
+        } else if (block.type === "markdown") {
+          await typeMarkdownBlock(bubble, block.value);
+        } else if (block.type === "table") {
+          await revealAsset(bubble, () => block.html);
+        }
+      }
+
+      if (chart) {
+        await revealAsset(bubble, () => '<div class="chart-placeholder"></div>');
+        const placeholder = bubble.querySelector(".chart-placeholder");
+        placeholder.replaceWith(renderInteractiveChart(chart));
+      } else if (imageBase64) {
+        await revealAsset(
+          bubble,
+          () => `<img alt="Generated visualization" src="data:image/png;base64,${imageBase64}">`
+        );
+      }
+
+      if (downloadInfo && (downloadInfo.download_url || downloadInfo.message)) {
+        await revealAsset(
+          bubble,
+          () => downloadInfo.download_url
+            ? `<a class="download-link" href="${escapeHtml(downloadInfo.download_url)}" download="${escapeHtml(downloadInfo.filename || "export.csv")}">Download CSV</a>`
+            : `<a class="download-link" href="https://app.fabric.microsoft.com" target="_blank" rel="noopener">Open Fabric workspace</a>`
+        );
+      }
+
+      if (!blocks.length && !imageBase64 && !chart && !(downloadInfo && (downloadInfo.download_url || downloadInfo.message))) {
+        await typeParagraph(bubble, "No response was returned.");
+      }
+
+      addResponseActions(wrap, {
+        text: text || "",
+        imageBase64: imageBase64 || null,
+        chart: chart || null,
+        downloadInfo: downloadInfo || null,
+        interactionId: meta.interactionId || null,
+        userQuestion: meta.userQuestion || previousUserQuestion(chatMessages)
+      });
+      return wrap;
+    }
+
+    async function addWelcomeMessage() {
+      if (welcomeStarted) return;
+      welcomeStarted = true;
+      stream.innerHTML = `
+        <section class="welcome-panel" aria-label="Welcome">
+          <div class="welcome-card">
+            <img src="/static/images/cjlogo2.png" alt="Bonide Fabric Agent logo">
+            <h2>How can I help you today?</h2>
+            <p>
+              Ask questions over your Microsoft Fabric warehouse, inspect schema context,
+              create charts, summarize results, or prepare secure exports.
+            </p>
+          </div>
+        </section>
+      `;
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      let redirectResult = null;
+      try {
+        await initializeMsal();
+        redirectResult = await msalClient.handleRedirectPromise();
+      } catch (error) {
+        console.error("Authentication redirect failed", error);
+        setLandingAuthStatus("Sign in could not be completed. Please try again.", true);
+      }
+
+      const account = redirectResult && redirectResult.account
+        ? redirectResult.account
+        : getCachedMsalAccount();
+
+      if (account) {
+        setActiveMsalAccount(account);
+      }
+      if (redirectResult && redirectResult.account) {
+        await enterChat();
+      } else if (account && sessionStorage.getItem(LANDING_STATE_KEY) === "true") {
+        await enterChat();
+      }
+    });
+
+    landingSignInButton.addEventListener("click", async () => {
+      try {
+        await enterChat();
+      } catch (error) {
+        console.error("Sign in failed", error);
+      }
+    });
+
+    area.addEventListener("scroll", handleChatScroll);
+
+    window.addEventListener("resize", updateMoreChatButton);
+
+    newChatButton.addEventListener("click", () => {
+      closeQuotaAdminModal();
+      startNewChat();
+    });
+    sidebarToggleButton.addEventListener("click", () => setSidebarCollapsed(true));
+    sidebarLogoButton.addEventListener("click", () => {
+      if (document.body.classList.contains("sidebar-collapsed")) {
+        setSidebarCollapsed(false);
+      }
+    });
+    if (threadSearchInput) {
+      threadSearchInput.addEventListener("input", () => renderThreadList());
+    }
+    signOutButton.addEventListener("click", async () => {
+      try {
+        await signOut();
+      } catch (error) {
+        console.error("Sign out failed", error);
+      }
+    });
+    modalCloseButton.addEventListener("click", closeChartModal);
+    modalZoomInButton.addEventListener("click", () => zoomPlot(modalPlot, 0.65));
+    modalZoomOutButton.addEventListener("click", () => zoomPlot(modalPlot, 1.35));
+    modalResetButton.addEventListener("click", () => resetPlot(modalPlot));
+    modalDownloadButton.addEventListener("click", () => {
+      toggleDownloadMenu(modalDownloadMenu);
+    });
+    modalDownloadImageButton.addEventListener("click", () => {
+      closeDownloadMenus();
+      if (activeModalChart) downloadChart(activeModalChart, "chart-modal-plot");
+    });
+    modalDownloadDataButton.addEventListener("click", () => {
+      closeDownloadMenus();
+      if (activeModalChart) downloadCsv(activeModalChart, modalDownloadButton);
+    });
+    document.addEventListener("click", event => {
+      if (!event.target.closest(".download-menu-wrap")) closeDownloadMenus();
+    });
+    feedbackCancelButton.addEventListener("click", () => {
+      setFeedbackControlsEnabled(false);
+      closeFeedbackModal("Feedback cancelled.");
+    });
+    feedbackSubmitButton.addEventListener("click", submitFeedbackNote);
+    feedbackModal.addEventListener("click", event => {
+      if (event.target === feedbackModal) {
+        setFeedbackControlsEnabled(false);
+        closeFeedbackModal("Feedback cancelled.");
+      }
+    });
+    chartModal.addEventListener("click", event => {
+      if (event.target === chartModal) closeChartModal();
+    });
+    window.addEventListener("keydown", event => {
+      if (event.key === "Escape" && chartModal.classList.contains("visible")) {
+        closeChartModal();
+      }
+      if (event.key === "Escape" && feedbackModal.classList.contains("visible")) {
+        setFeedbackControlsEnabled(false);
+        closeFeedbackModal("Feedback cancelled.");
+      }
+    });
+
+    moreChatButton.addEventListener("click", () => {
+      jumpToChatEnd();
+    });
+
+    input.addEventListener("input", resizeInput);
+    input.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (requestPending) {
+        if (activeStopRequested) return;
+        stopActiveRequest();
+        const thinking = stream.querySelector(".bubble.thinking .thinking-text");
+        if (thinking) thinking.textContent = "Stopping and taking a short break";
+        return;
+      }
+      if (Date.now() < stopCooldownUntil) {
+        input.placeholder = "One moment, the agent is stopping...";
+        window.setTimeout(() => {
+          input.placeholder = "Ask Fabric Agent...";
+        }, Math.max(600, stopCooldownUntil - Date.now()));
+        return;
+      }
+
+      const message = input.value.trim();
+      if (!message) return;
+
+      lastUserMessage = message;
+      clearWelcomePanel();
+      const requestTimestamp = new Date().toISOString();
+      addMessage("user", message, null, null, { timestamp: requestTimestamp });
+      rememberMessage("user", message, null, null, null, { timestamp: requestTimestamp });
+      input.value = "";
+      resizeInput();
+      activeRequestController = new AbortController();
+      activeChatRequestId = null;
+      activeStopRequested = false;
+      input.disabled = false;
+      button.disabled = false;
+      setSendButtonMode("stop");
+
+      const thinking = addThinking();
+      const stopLiveTrace = startLiveTrace(thinking);
+
+      try {
+        const data = await sendChatRequest(message, thinking);
+        threadId = data.thread_id || threadId;
+        saveChatState();
+        stopLiveTrace();
+        thinking.remove();
+        if (data.stopped) {
+          stopCooldownUntil = Date.now() + 1200;
+          return;
+        }
+        const replyText = data.message || data.error || "";
+        const responseTimestamp = new Date().toISOString();
+        await addAgentMessageProgressively(replyText, data.image_base64, data.download_info, data.chart, {
+          interactionId: data.interaction_id || null,
+          userQuestion: lastUserMessage,
+          timestamp: responseTimestamp,
+          alertType: data.alert_type || null
+        });
+        rememberMessage("agent", replyText, data.image_base64, data.download_info, data.chart, {
+          interactionId: data.interaction_id || null,
+          userQuestion: lastUserMessage,
+          timestamp: responseTimestamp,
+          alertType: data.alert_type || null
+        });
+        refreshThreadList();
+      } catch (error) {
+        stopLiveTrace();
+        thinking.remove();
+        if (error.name === "AbortError") {
+          stopCooldownUntil = Date.now() + 2500;
+          return;
+        }
+        const fallback = "Something went wrong while contacting the agent.";
+        const responseTimestamp = new Date().toISOString();
+        await addAgentMessageProgressively(fallback, null, null, null, { userQuestion: lastUserMessage, timestamp: responseTimestamp });
+        rememberMessage("agent", fallback, null, null, null, { userQuestion: lastUserMessage, timestamp: responseTimestamp });
+      } finally {
+        activeRequestController = null;
+        activeChatRequestId = null;
+        activeStopRequested = false;
+        input.disabled = false;
+        button.disabled = false;
+        setSendButtonMode("send");
+        input.focus();
+      }
+    });
+  </script>
+</body>
+</html>

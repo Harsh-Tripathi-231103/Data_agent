@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shared CJ's Data Minion Response</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #1d2b3f;
+      background: #f5f8fb;
+      letter-spacing: 0;
+    }
+    main {
+      width: min(980px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 34px 0 48px;
+    }
+    h1 {
+      margin: 0 0 22px;
+      color: #173431;
+      font-size: 24px;
+      line-height: 1.25;
+      font-weight: 650;
+    }
+    section {
+      margin: 0 0 18px;
+      padding: 20px;
+      border: 1px solid #dce3ee;
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: 0 2px 8px rgba(30, 42, 62, .1);
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: #6e4d9e;
+      text-transform: uppercase;
+    }
+    p {
+      margin: 0;
+      white-space: pre-wrap;
+      line-height: 1.7;
+    }
+    img {
+      max-width: 100%;
+      margin-top: 14px;
+      border: 1px solid #dce3ee;
+      border-radius: 8px;
+    }
+    #chart {
+      width: 100%;
+      height: 460px;
+      margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>CJ's Data Minion Shared Response</h1>
+    <section>
+      <h2>Request</h2>
+      <p>{{ item.user_question }}</p>
+    </section>
+    <section>
+      <h2>Response</h2>
+      <p>{{ item.agent_response }}</p>
+      {% if item.image_base64 %}
+        <img alt="Shared visualization" src="data:image/png;base64,{{ item.image_base64 }}">
+      {% endif %}
+      {% if item.chart_json %}
+        <div id="chart"></div>
+      {% endif %}
+    </section>
+  </main>
+  {% if item.chart_json %}
+  <script>
+    const chart = {{ item.chart_json | tojson }};
+    Plotly.newPlot("chart", chart.data || [], chart.layout || {}, {
+      responsive: true,
+      displaylogo: false,
+      displayModeBar: false
+    });
+  </script>
+  {% endif %}
+</body>
+</html>
