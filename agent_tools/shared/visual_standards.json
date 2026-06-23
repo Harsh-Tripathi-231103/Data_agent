@@ -1,0 +1,135 @@
+{
+  "source": "Bonide BI Design Guidelines",
+  "principles": [
+    "Decision before design: every visual should support a clear business decision.",
+    "Consistency before creativity: the same metric should use the same format and the same color should keep the same meaning.",
+    "Scan-ability before detail: executives should understand the visual in 5-10 seconds.",
+    "One view, one purpose."
+  ],
+  "brand": {
+    "primary": "#60489C",
+    "secondary": "#8B73C7",
+    "background": "#FFFFFF",
+    "text": "#111827",
+    "muted_text": "#6B7280",
+    "grid": "#E5E7EB"
+  },
+  "semantic_colors": {
+    "good": "#16A34A",
+    "positive": "#16A34A",
+    "increase": "#16A34A",
+    "increased": "#16A34A",
+    "up": "#16A34A",
+    "rise": "#16A34A",
+    "rising": "#16A34A",
+    "active": "#16A34A",
+    "enrolled": "#16A34A",
+    "bad": "#DC2626",
+    "negative": "#DC2626",
+    "decrease": "#DC2626",
+    "decreased": "#DC2626",
+    "down": "#DC2626",
+    "fall": "#DC2626",
+    "falling": "#DC2626",
+    "closed": "#DC2626",
+    "unenrolled": "#DC2626",
+    "risk": "#FACC15",
+    "warning": "#FACC15",
+    "attention": "#FACC15",
+    "neutral": "#9CA3AF",
+    "unknown": "#9CA3AF",
+    "inactive": "#9CA3AF"
+  },
+  "status_colors": {
+    "actual": "#60489C",
+    "work_plan": "#8B73C7",
+    "prior_year": "#9CA3AF",
+    "forecast": "#3B82F6",
+    "total": "#60489C",
+    "sales": "#60489C",
+    "gross_margin": "#16A34A",
+    "increase": "#16A34A",
+    "decrease": "#DC2626",
+    "cost": "#DC2626",
+    "open": "#FACC15",
+    "shipped": "#3B82F6",
+    "invoiced": "#60489C",
+    "active": "#16A34A",
+    "closed": "#DC2626",
+    "risk": "#FACC15",
+    "neutral": "#9CA3AF"
+  },
+  "categorical_palette": [
+    "#60489C",
+    "#8B73C7",
+    "#3B82F6",
+    "#16A34A",
+    "#FACC15",
+    "#DC2626",
+    "#9CA3AF"
+  ],
+  "chart_rules": {
+    "kpi": {
+      "preferred_chart": "indicator",
+      "guidance": "Use a large callout value, a small variance vs prior year/work plan when relevant, and a tiny trend sparkline if needed."
+    },
+    "trend": {
+      "preferred_chart": "line",
+      "max_series": 3,
+      "guidance": "Use line charts for time series. Highlight the primary line and mute secondary lines. Avoid dual axes unless absolutely necessary."
+    },
+    "comparison": {
+      "preferred_chart": "bar",
+      "guidance": "Use bar charts for category comparisons and rankings. Sort descending for contribution/ranking views."
+    },
+    "ranking": {
+      "preferred_chart": "bar",
+      "top_n_default": 12,
+      "top_n_min": 10,
+      "top_n_max": 15,
+      "sort": "descending",
+      "guidance": "Show top 10-15 maximum and include percent contribution when relevant."
+    },
+    "contribution": {
+      "preferred_chart": "bar",
+      "top_n_default": 12,
+      "top_n_min": 10,
+      "top_n_max": 15,
+      "sort": "descending"
+    },
+    "variance": {
+      "preferred_chart": "waterfall",
+      "guidance": "Use waterfall charts for variance and bridge explanations when the backend supports them."
+    },
+    "distribution": {
+      "preferred_chart": "histogram",
+      "guidance": "Use histograms only for real numeric distributions or segmentation buckets. Do not histogram identifiers."
+    },
+    "percentage_or_rate": {
+      "preferred_chart": "bar_or_line",
+      "number_format": "percentage",
+      "guidance": "Format rates and percentages as percent values."
+    },
+    "status_breakdown": {
+      "preferred_chart": "stacked_bar",
+      "color_strategy": "semantic",
+      "guidance": "Use semantic colors for good, bad, risk, and neutral status categories."
+    },
+    "composition": {
+      "preferred_chart": "donut_or_treemap",
+      "guidance": "Avoid pie/donut charts with more than three categories."
+    }
+  },
+  "formatting": {
+    "currency_keywords": ["sales", "revenue", "cost", "price", "margin amount", "gross margin"],
+    "percent_keywords": ["percent", "percentage", "rate", "%", "margin %"],
+    "identifier_keywords": ["id", "code", "number", "key", "bk"],
+    "layout": {
+      "show_gridlines": false,
+      "show_borders": false,
+      "background": "minimal",
+      "prefer_direct_labels": true,
+      "avoid_legends_when_possible": true
+    }
+  }
+}

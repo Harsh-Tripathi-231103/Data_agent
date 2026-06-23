@@ -1,0 +1,8 @@
+azure-functions
+azure-identity
+azure-search-documents
+azure-storage-file-datalake
+pyodbc
+pandas
+plotly
+kaleido
